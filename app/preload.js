@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CHANNELS = ["activity", "activity-update", "approval", "approval-done", "history", "unreal-status",
-  "task-update", "task-removed", "term-data", "restored"];
+  "task-update", "task-removed", "term-data", "restored", "update"];
 
 // Platform class before first paint, so the Windows title bar layout never flashes in wrong.
 window.addEventListener("DOMContentLoaded", () => document.body.classList.add("platform-" + process.platform));
@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld("sa", {
   importSession: (sessionId, title) => ipcRenderer.invoke("task-import", { sessionId, title }),
   restoreNow: (cols, rows) => ipcRenderer.invoke("restore-now", { cols, rows }),
   setAutoRestore: (on) => ipcRenderer.invoke("set-auto-restore", on),
+  checkUpdate: () => ipcRenderer.invoke("update-check"),
+  downloadUpdate: () => ipcRenderer.invoke("update-download"),
+  installUpdate: () => ipcRenderer.invoke("update-install"),
 
   createTask: (title, prompt) => ipcRenderer.invoke("task-create", { title, prompt }),
   updateTask: (id, patch) => ipcRenderer.invoke("task-update", { id, patch }),

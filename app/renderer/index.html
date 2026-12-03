@@ -14,7 +14,7 @@
     <!-- ============================================================ sidebar -->
     <aside class="sidebar">
       <div class="side-top drag">
-        <div class="brand"><span class="mark" aria-hidden="true"></span><span>shifted<span class="dim">/</span>assistant</span><span class="ver">v0.3</span></div>
+        <div class="brand"><span class="mark" aria-hidden="true"></span><span>shifted<span class="dim">/</span>assistant</span><button class="ver" id="app-ver" title="Check for updates">v0.3</button></div>
       </div>
       <div class="side-actions">
         <button id="new-task" class="new-task">
@@ -106,6 +106,7 @@
       <span id="sb-review" class="sb-item plain warn hidden"></span>
       <span class="sb-spacer"></span>
       <span class="sb-item plain dim" id="sb-keys">⌘N new · ⌘1-9 switch</span>
+      <button id="update-btn" class="sb-item update-btn hidden" title="A new version of Shifted Assistant is out"></button>
       <button id="restore-toggle" class="sb-item" title="After a restart or shutdown: open this app at login, reopen Unreal if it was open, and resume running tasks">restore: on</button>
       <button id="font-toggle" class="sb-item">font: pixel</button>
       <button id="setup" class="sb-item" title="Install/refresh the Claude Code plugin">setup</button>
@@ -136,6 +137,18 @@
   </dialog>
 
   <dialog id="img-dialog" class="dialog img-dialog"><form method="dialog"><button class="img-close" aria-label="Close">✕</button></form><img id="img-big" alt="Graph layout"></dialog>
+
+  <dialog id="update-dialog" class="dialog">
+    <h3>┌─ update</h3>
+    <p id="update-head"></p>
+    <div id="update-notes" class="update-notes md"></div>
+    <p id="update-error" class="small warn-text hidden"></p>
+    <div class="dialog-actions">
+      <span class="muted small" id="update-foot"></span>
+      <button type="button" class="btn ghost" id="update-later">later</button>
+      <button type="button" class="btn primary" id="update-go"></button>
+    </div>
+  </dialog>
 
   <dialog id="modal" class="dialog">
     <h3 id="modal-title"></h3>

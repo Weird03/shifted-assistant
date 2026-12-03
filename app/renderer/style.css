@@ -574,3 +574,14 @@ body.clean-font .md-h1, body.clean-font .md-h2 { font-size: 14px; }
 .side-row .filter { flex: 1 1 0; min-width: 0; width: 0; }
 .side-row .restore-btn { flex: none; }
 .new-task { min-width: 0; white-space: nowrap; overflow: hidden; }
+
+/* updates */
+.brand .ver { background: none; border: 0; padding: 0; cursor: pointer; -webkit-app-region: no-drag; }
+.brand .ver:hover { color: var(--accent); }
+.sb-item.update-btn { background: var(--accent-deep); color: var(--accent-ink); font-weight: 700; }
+.sb-item.update-btn:hover { background: #d47828; color: #fff; }
+.update-notes { max-height: 46vh; overflow: auto; margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--line-2); background: var(--bg); }
+.warn-text { color: var(--amber); }
+
+/* dialogs centre themselves with margin:auto; the pixel-frame rule above sets margin:2px on everything framed */
+dialog.dialog { margin: auto; }

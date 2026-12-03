@@ -6,12 +6,35 @@ const path = require("path");
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener }) {
+module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates }) {
   const out = process.env.SHIFTED_SMOKE;
   fs.mkdirSync(out, { recursive: true });
   const report = { platform: process.platform, scale: null, checks: [] };
   const check = (name, ok, detail) => { report.checks.push({ name, ok: !!ok, detail }); console.log(`[smoke] ${ok ? "PASS" : "FAIL"} ${name}`, detail || ""); };
   const save = () => fs.writeFileSync(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+
+  // Update test (CI): this build is older than the latest release. Check, download, install, and let
+  // the CI script confirm the new version got installed and started.
+  if (process.env.SHIFTED_SMOKE_UPDATE) {
+    try {
+      const c = await updates.check(true);
+      if (c.status === "none") {
+        // this is the copy the update installed and started: record it and stay open for the CI check
+        fs.writeFileSync(path.join(out, "after-update.json"), JSON.stringify({ version: app.getVersion() }));
+        return;
+      }
+      check("update check finds the latest release", c.status === "available", JSON.stringify({ status: c.status, version: c.version, error: c.error }));
+      check("installed Windows app can update itself", c.canInstall, "");
+      await updates.download();
+      for (let i = 0; i < 600 && updates.state.status === "downloading"; i++) await wait(500);
+      const s = updates.state;
+      check("update downloads", s.status === "ready", JSON.stringify({ status: s.status, error: s.error }));
+      report.ok = report.checks.every((x) => x.ok);
+      save();
+      if (report.ok) { console.log("[smoke] installing update"); updates.install(); return; }
+    } catch (e) { check("update test ran", false, e.stack); }
+    report.ok = false; save(); app.exit(1); return;
+  }
 
   try {
     const win = getWin();
@@ -63,6 +86,19 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
     check("found Claude Code", claude !== "claude", claude);
     const v = await run(claude, ["--version"]);
     check("claude --version runs", v.ok, v.out.slice(0, 200));
+
+    // ---- updates
+    if (app.isPackaged && process.platform === "win32")
+      check("updater config is in the install", fs.existsSync(path.join(process.resourcesPath, "app-update.yml")), process.resourcesPath);
+    try { require("electron-updater"); check("electron-updater loads", true); } catch (e) { check("electron-updater loads", false, e.message); }
+    const u = await updates.check(true);
+    check("update check reaches GitHub", u.status === "none" || u.status === "available", JSON.stringify({ status: u.status, version: u.version, error: u.error }));
+    if (u.status === "available") {
+      await js(`document.getElementById("update-btn").click()`);
+      await wait(600);
+      fs.writeFileSync(path.join(out, "update-dialog.png"), (await win.webContents.capturePage()).toPNG());
+      await js(`document.getElementById("update-dialog").close()`);
+    }
     if (process.env.SHIFTED_SMOKE_MARKETPLACE) {
       const m = await run(claude, ["plugin", "marketplace", "add", process.env.SHIFTED_SMOKE_MARKETPLACE]);
       check("plugin marketplace add (path with spaces)", m.ok || /already/i.test(m.out), m.out.slice(0, 300));

@@ -3,7 +3,16 @@ name: Windows build and smoke test
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      update_test:
+        description: "Also install an old build and check it updates itself to the latest release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   windows:
@@ -26,7 +35,7 @@ jobs:
       - name: Install it like a teammate would
         shell: pwsh
         run: |
-          $setup = Get-ChildItem app/dist -Filter "Shifted Assistant Setup *.exe" | Select-Object -First 1
+          $setup = Get-ChildItem app/dist -Filter "Shifted-Assistant-Setup-*.exe" | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList "/S" -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Shifted Assistant.exe" | Select-Object -First 1
           if (-not $exe) { throw "installed app not found" }
@@ -76,3 +85,78 @@ jobs:
           name: windows-installers
           path: |
             app/dist/*.exe
+            app/dist/*.blockmap
+            app/dist/latest.yml
+
+      # A version tag (v1.2.3) attaches the tested Windows files to a draft release. The app's updater reads
+      # latest.yml from it. Mac files are added by hand, then the release is published.
+      - name: Attach to the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = (Get-Content app/package.json | ConvertFrom-Json).version
+          if ("v$ver" -ne $tag) { throw "tag $tag doesn't match package.json version $ver" }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --draft --title "Shifted Assistant $ver" --notes "Release notes coming." }
+          $files = Get-ChildItem app/dist -File | Where-Object { $_.Name -match '^(Shifted-Assistant-.*\.exe(\.blockmap)?|latest\.yml)$' } | ForEach-Object FullName
+          $files
+          gh release upload $tag @files --clobber
+          if ($LASTEXITCODE -ne 0) { throw "upload failed" }
+
+  # Installs an old build (version 0.0.1 of the current code) and checks it updates itself from GitHub
+  # to the latest published release, then starts again as the new version.
+  update-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.update_test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build an old version
+        working-directory: app
+        run: |
+          npm ci
+          npm version 0.0.1 --no-git-tag-version
+          npm run dist:win
+      - name: Install, update, check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $latest = (gh release view --json tagName --jq .tagName).TrimStart("v")
+          "Latest release: $latest"
+          $setup = Get-ChildItem app/dist -Filter "Shifted-Assistant-Setup-0.0.1.exe" | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Shifted Assistant.exe" | Select-Object -First 1
+          "Installed $((Get-Item $exe.FullName).VersionInfo.ProductVersion) at $($exe.FullName)"
+          $out = "$env:RUNNER_TEMP\update"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $env:SHIFTED_SMOKE = $out
+          $env:SHIFTED_SMOKE_UPDATE = "1"
+          $p = Start-Process $exe.FullName -PassThru
+          $null = $p.Handle
+          $p.WaitForExit(600000) | Out-Null
+          Get-Content "$out\report.json"
+          Remove-Item "$out\after-update.json" -ErrorAction SilentlyContinue
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 5
+            $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
+            $running = Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue
+            "installed: $v  running: $([bool]$running)"
+            $after = Get-Content "$out\after-update.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
+            if ($v -eq $latest -and $running -and $after.version -eq $latest) { $ok = $true; break }
+          }
+          Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "the app did not update itself to $latest and start again" }
+          "Updated from 0.0.1 to $latest and started again."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-test
+          path: ${{ runner.temp }}/update

@@ -12,6 +12,7 @@ const crypto = require("crypto");
 const { spawn, execFile } = require("child_process");
 const { lineDiff } = require("./diff");
 const { Tasks } = require("./tasks");
+const updaterLib = require("./updater");
 const graphimg = require("./graphimg");
 
 const APP_PORT = 47710;
@@ -901,6 +902,16 @@ ipcMain.handle("read-image", (_e, file) => {
   try { return "data:image/png;base64," + fs.readFileSync(full).toString("base64"); } catch { return null; }
 });
 ipcMain.handle("past-sessions", () => pastSessions());
+
+// ---------------------------------------------------------------- updates
+let updatingNow = false;
+const updates = updaterLib.create({
+  send: (ch, data) => send(ch, data),
+  beforeInstall: () => { updatingNow = true; if (tasks) tasks.stopAll(); saveSessions(); },
+});
+ipcMain.handle("update-check", () => updates.check(true));
+ipcMain.handle("update-download", () => updates.download());
+ipcMain.handle("update-install", () => updates.install());
 ipcMain.handle("task-import", (_e, { sessionId, title }) => {
   if (!/^[0-9a-f-]{36}$/i.test(String(sessionId))) return null;
   return tasks.importSession({ sessionId, title });
@@ -913,7 +924,7 @@ ipcMain.handle("set-auto-restore", (_e, on) => {
   return autoRestore();
 });
 ipcMain.handle("state", () => ({
-  unreal: unrealStatus, settings, history: history.slice(-150), autoRestore: autoRestore(), packaged: app.isPackaged,
+  unreal: unrealStatus, settings, history: history.slice(-150), autoRestore: autoRestore(), packaged: app.isPackaged, update: updates.state,
   resumable: restoredOnce ? [] : tasks.resumable().map((t) => t.id),
   sessions: [...sessions.values()].map((s) => ({ ...sessionInfo(s), events: s.events.slice(-200) })),
   tasks: tasks.all(),
@@ -990,6 +1001,8 @@ function createWindow() {
   win.webContents.once("did-finish-load", () => setTimeout(() => restoreOnLaunch().catch((e) => console.error("restore", e)), 15000));
 }
 
+// dev only: pretend to be an older version to try the update flow
+if (!app.isPackaged && process.env.SHIFTED_FAKE_VERSION) app.setVersion(process.env.SHIFTED_FAKE_VERSION);
 if (process.env.SHIFTED_SMOKE_SCALE) app.commandLine.appendSwitch("force-device-scale-factor", process.env.SHIFTED_SMOKE_SCALE);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -1003,8 +1016,8 @@ else {
     startServer();
     createWindow();
     if (process.env.SHIFTED_SMOKE)
-      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER });
-    else setPluginEnabled(true).catch(() => {});
+      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates });
+    else { setPluginEnabled(true).catch(() => {}); updates.start(); }
     pollUnreal();
     setInterval(async () => { await pollUnreal(); trackUnrealOpen(); }, 5000);
   });
@@ -1013,7 +1026,7 @@ else {
   app.on("before-quit", (e) => {
     if (tasks) tasks.stopAll();
     saveSessions();
-    if (quitReady || !pluginToggledOn) return;
+    if (updatingNow || quitReady || !pluginToggledOn) return; // an update reopens the app right away: leave the plugin on
     e.preventDefault();
     quitReady = true;
     Promise.race([setPluginEnabled(false), new Promise((r) => setTimeout(r, 4000))]).finally(() => app.quit());

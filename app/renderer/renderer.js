@@ -522,6 +522,59 @@ function showModal(title, text) {
   $("modal").showModal();
 }
 
+// ============================================================ updates
+// The main process checks GitHub; this shows the result. Installed Windows apps update in place,
+// everything else opens the download page.
+let UPD = { status: "idle" };
+function updateLabel(u) {
+  if (u.status === "available") return `update ${u.version} ↑`;
+  if (u.status === "downloading") return `downloading ${u.percent || 0}%`;
+  if (u.status === "ready") return "restart to update";
+  return "";
+}
+function renderUpdate(u) {
+  UPD = u || UPD;
+  const b = $("update-btn");
+  const label = updateLabel(UPD);
+  b.textContent = label;
+  b.classList.toggle("hidden", !label);
+  if (UPD.current) $("app-ver").textContent = "v" + UPD.current;
+  if (!$("update-dialog").open) return;
+  const can = UPD.canInstall;
+  $("update-head").textContent = UPD.status === "ready" ? `Version ${UPD.version} is downloaded. Restart to finish; your tasks come back afterwards.`
+    : UPD.status === "downloading" ? `Downloading version ${UPD.version}… ${UPD.percent || 0}%`
+    : `Version ${UPD.version} is out. You have ${UPD.current}.`;
+  $("update-notes").replaceChildren(md((UPD.notes || "").replace(/## Download[\s\S]*?(?=\n## |$)/, "").trim() || "No release notes."));
+  $("update-error").textContent = UPD.error || "";
+  $("update-error").classList.toggle("hidden", !UPD.error);
+  const go = $("update-go");
+  go.disabled = UPD.status === "downloading";
+  go.textContent = UPD.status === "ready" ? "restart now" : UPD.status === "downloading" ? "downloading…" : can ? "update now" : "open download page";
+  $("update-foot").textContent = can ? "Downloads in the background." : "Install the new version over this one. Your tasks and history are kept.";
+}
+function openUpdate() { $("update-dialog").showModal(); renderUpdate(); }
+$("update-btn").onclick = openUpdate;
+$("update-later").onclick = () => $("update-dialog").close();
+$("update-go").onclick = async () => {
+  if (UPD.status === "ready") return window.sa.installUpdate();
+  if (UPD.canInstall) return renderUpdate(await window.sa.downloadUpdate());
+  window.sa.openExternal(UPD.page || UPD.url);
+  $("update-dialog").close();
+};
+$("app-ver").onclick = async () => {
+  const u = await window.sa.checkUpdate();
+  renderUpdate(u);
+  if (u.status === "available" || u.status === "ready") openUpdate();
+  else if (u.status === "none") toast(`You have the latest version (${u.current}).`);
+  else if (u.status === "error") toast("Couldn't check for updates: " + u.error, null, null, true);
+};
+window.sa.on("update", (u) => {
+  const fresh = u.status === "available" && UPD.status !== "available";
+  renderUpdate(u);
+  if (fresh) toast(`Shifted Assistant ${u.version} is out.`, "see what's new", openUpdate);
+  if (u.status === "ready" && !$("update-dialog").open) toast(`Update ${u.version} is ready.`, "restart now", () => window.sa.installUpdate());
+});
+
 // ============================================================ status footer
 function setUnreal(s) {
   S.unreal = s;
@@ -843,6 +896,7 @@ window.sa.on("restored", ({ tasks, unreal }) => {
   if (valid) select(saved);
   else if (first) select({ kind: "task", id: first.id }); else { renderSidebar(); renderMain(); renderInspector(); }
   setRestore(st.autoRestore, st.packaged);
+  if (st.update) renderUpdate(st.update);
   // Resume tasks that were running before the restart. Show one of them and measure its terminal first,
   // so Claude draws at the real width (a guessed width garbles the wrapped text).
   let size = {};

@@ -24,7 +24,7 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
         return;
       }
       check("update check finds the latest release", c.status === "available", JSON.stringify({ status: c.status, version: c.version, error: c.error }));
-      check("installed Windows app can update itself", c.canInstall, "");
+      check("this copy can update itself in place", c.canInstall, "");
       await updates.download();
       for (let i = 0; i < 600 && updates.state.status === "downloading"; i++) await wait(500);
       const s = updates.state;

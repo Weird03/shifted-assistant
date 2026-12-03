@@ -139,7 +139,11 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.2", date: "Dec 3, 2026", current: true, notes: [
+  { v: "0.3.3", date: "Dec 3, 2026", current: true, notes: [
+    "Updates are one click, right in the app: update now downloads, installs and restarts by itself, and your tasks come back afterwards.",
+    "Works for the installed Windows app, the portable .exe, and the Mac app in Applications. Tested end to end on Windows and Mac.",
+    "On 0.3.2 for Windows (installed)? Click update in the bottom bar. Everyone else installs this one by hand once."] },
+  { v: "0.3.2", date: "Dec 3, 2026", notes: [
     "Update checker: the app checks for new versions on start and every few hours, and shows an update button in the bottom bar. Click the version number to check now.",
     "Windows (installed): updates download in the background and install on restart; tasks come back afterwards. Mac and the portable .exe open this page.",
     "Dialogs open in the middle of the window again instead of the top-left corner.",
@@ -165,6 +169,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.3.exe","0.3.3","Windows",107123022,"7fdd29d402b613ff63586b51dac74942572300cdfaf737c4cf045499aac90edd"],
+  ["Shifted-Assistant-0.3.3-portable.exe","0.3.3","Windows (portable)",96712436,"3c58e049c1de7a7f65dce9bc315e2102d46042e325c516ca63326e54452c8a40"],
+  ["Shifted-Assistant-0.3.3-mac-apple-chip.dmg","0.3.3","Mac · Apple chip",114795062,"e4ab0c388e22a1d70e565e815567ff6f37d6b81a675eb8ffef670065e0698066"],
+  ["Shifted-Assistant-0.3.3-mac-intel.dmg","0.3.3","Mac · Intel",120322614,"42f4ad7efdd2a677dc9c24f20199742654911e01f9717c8eded9e14296d753ae"],
   ["Shifted-Assistant-Setup-0.3.2.exe","0.3.2","Windows",107116357,"10d53fa808428af2ebbd60c21ea738ad16b2a170274de1ee8b2de01e51869200"],
   ["Shifted-Assistant-0.3.2-portable.exe","0.3.2","Windows (portable)",96719087,"83cee28b6f192b36b64437a03122be91469a5116130b0eaed00b90dfe4747f2b"],
   ["Shifted-Assistant-0.3.2-mac-apple-chip.dmg","0.3.2","Mac · Apple chip",114789222,"e7012e15659d3292d456055df40f9de6d2bd5b1eba3d879933243b9ebbd4bd8e"],
@@ -185,14 +193,14 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.2.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.3.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
-    <li>Updating: from 0.3.2 on, the app offers new versions itself (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>
+    <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>
     <p class="note">Built and tested on Windows by GitHub Actions on every change. Tell us if anything looks off on your PC.</p>`,
   mac: `<h3>Mac</h3><ol>
     <li>Download the <b>.dmg</b> for your chip (Apple menu → About This Mac shows it) and open it.</li>
-    <li>Drag <b>Shifted Assistant</b> into Applications.</li>
+    <li>Drag <b>Shifted Assistant</b> into Applications (it can only update itself from there).</li>
     <li>The first time, <b>right-click</b> the app in Applications and choose <b>Open</b>, then Open again.</li>
     <li>If it says the app is “damaged”, run this in Terminal, then open it again:<br><code>xattr -dr com.apple.quarantine "/Applications/Shifted Assistant.app"</code><button class="copy" data-copy='xattr -dr com.apple.quarantine "/Applications/Shifted Assistant.app"'>copy</button></li>
     <li>macOS asks for Screen Recording permission the first time you snip a screenshot. Allow it in System Settings → Privacy &amp; Security.</li></ol>`,

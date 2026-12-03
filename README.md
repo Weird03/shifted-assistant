@@ -13,7 +13,7 @@ Each person uses **their own Claude account** through Claude Code. The app never
 ## Setup (once per computer)
 
 1. **Install Claude Code** and sign in: https://claude.com/claude-code (run `claude` once, then log in).
-2. **Install Shifted Assistant** from the latest release: https://github.com/Weird03/shifted-assistant/releases/latest
+2. **Install Shifted Assistant** from https://weird03.github.io/shifted-assistant/ (or the latest release: https://github.com/Weird03/shifted-assistant/releases/latest)
    - Windows: run `Shifted.Assistant.Setup.<version>.exe`. If SmartScreen warns you, click *More info → Run anyway* (the app isn't code-signed yet).
    - Mac: open the `.dmg` (`-arm64` for Apple silicon, the other for Intel) and drag the app to Applications. The first time, right-click the app → *Open* (it's unsigned).
 3. Open Shifted Assistant and click **Set up Claude Code**. This installs the `shifted-assistant` plugin into Claude Code. Restart Claude Code afterwards.

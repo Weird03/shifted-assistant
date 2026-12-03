@@ -139,7 +139,13 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.0", date: "Dec 2, 2026", current: true, notes: [
+  { v: "0.3.1", date: "Dec 2, 2026", current: true, notes: [
+    "Windows: opening Unreal no longer crashes the app (spawn … UnrealEditor.exe ENOENT). If Unreal can't start you get a message instead.",
+    "Windows: the minimize/maximize/close buttons have their own strip, so they no longer cover the review / plan / changes / activity tabs.",
+    "Windows: fits laptop screens at 125–150% scaling, shortcut hints say Ctrl, Ctrl+V no longer pastes twice, and Claude Code is found wherever it's installed.",
+    "Windows installers are now built and tested on Windows: installed, then smoke-tested at 100% and 150% scaling on every change.",
+    "Closing the app no longer leaves red \"hook failed\" errors in Claude Code: the plugin is on only while the app runs."] },
+  { v: "0.3.0", date: "Dec 2, 2026", notes: [
     "Restores everything after a restart or full shutdown: reopens at login, resumes running tasks with their terminal history, reopens Unreal if it was open, and puts back the window, selected task and Activity feed.",
     "↺ button brings back any earlier Claude Code conversation in the project as a task. Outside terminal sessions can be opened as tasks too.",
     "Screenshots: paste, drag in, or snip (⌘⇧S / Ctrl+Shift+S) an image into a task and Claude gets it as an attachment.",
@@ -154,6 +160,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.1.exe","0.3.1","Windows",106799768,"97f47cea4429f7bec6cf6db574ccf19e14f4388bf135ca4e494248570d9c74a5"],
+  ["Shifted-Assistant-0.3.1-portable.exe","0.3.1","Windows (portable)",96390877,"5e6303e32dc779bbdae1f3e7186c70731aaff4e7c4a8521ad99a595d6fb33035"],
+  ["Shifted-Assistant-0.3.1-mac-apple-chip.dmg","0.3.1","Mac · Apple chip",114305774,"94966c0b9d9eaa208bd21f6cf04017eb05a8009439c176317e419a69edc00be0"],
+  ["Shifted-Assistant-0.3.1-mac-intel.dmg","0.3.1","Mac · Intel",119811022,"129b5c7693ee9768a47d8fecf92a52067e28733bdf0611131df932292c097275"],
   ["Shifted-Assistant-Setup-0.3.0.exe","0.3.0","Windows",106324381,"5727141f2c61a69641ba99dc13d9341ad98be0b9d565fbc5bdbdfc994d1aac11"],
   ["Shifted-Assistant-0.3.0-portable.exe","0.3.0","Windows (portable)",96121226,"4c38537c632caa05144da866ab5eacab1c4873f683f096d91d661429b2f1ff8d"],
   ["Shifted-Assistant-0.3.0-mac-apple-chip.dmg","0.3.0","Mac · Apple chip",113829943,"d48debd166adc087e6a8e5f0c3ff0df5035515fb3d44fbabbc7e71653d22d42c"],
@@ -166,11 +176,11 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.0.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.1.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: run the new Setup over the old one. Your tasks and history are kept.</li></ol>
-    <p class="note">The Windows build hasn't been tested on a PC yet, so tell us if anything looks off.</p>`,
+    <p class="note">Built and tested on Windows by GitHub Actions on every change. Tell us if anything looks off on your PC.</p>`,
   mac: `<h3>Mac</h3><ol>
     <li>Download the <b>.dmg</b> for your chip (Apple menu → About This Mac shows it) and open it.</li>
     <li>Drag <b>Shifted Assistant</b> into Applications.</li>

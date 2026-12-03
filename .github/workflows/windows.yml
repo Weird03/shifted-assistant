@@ -1,0 +1,82 @@
+name: Windows build and smoke test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the Windows installer
+        working-directory: app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist:win
+
+      - name: Install it like a teammate would
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem app/dist -Filter "Shifted Assistant Setup *.exe" | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Shifted Assistant.exe" | Select-Object -First 1
+          if (-not $exe) { throw "installed app not found" }
+          "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          "Installed: $($exe.FullName)"
+
+      - name: Install Claude Code (native installer)
+        shell: pwsh
+        run: |
+          irm https://claude.ai/install.ps1 | iex
+          & "$env:USERPROFILE\.local\bin\claude.exe" --version
+
+      - name: Stand-in Unreal and a project in folders with spaces
+        shell: pwsh
+        run: |
+          $eng = "C:\Program Files\Fake Epic\UE_5.8\Engine\Binaries\Win64"
+          New-Item -ItemType Directory -Force $eng, "C:\Smoke Test\My Project", "C:\smoke" | Out-Null
+          Copy-Item (Get-Command node).Source "$eng\UnrealEditor.exe"
+          '{ "FileVersion": 3, "EngineAssociation": "5.8" }' | Set-Content "C:\Smoke Test\My Project\Shifted.uproject"
+          # The stand-in records the command line it was started with, then exits.
+          @'
+          if (!process.versions.electron) {
+            require("fs").writeFileSync(process.env.SHIFTED_SMOKE_ENGINE_LOG, JSON.stringify({ argv: process.argv }));
+            process.exit(0);
+          }
+          '@ | Set-Content C:\smoke\record.js
+          $res = Split-Path $env:APP_EXE
+          Copy-Item -Recurse "$res\resources\marketplace" "C:\Smoke Test\market place"
+
+      - name: Smoke test (100% scaling)
+        shell: pwsh
+        run: ./.github/smoke.ps1 -Out "$env:RUNNER_TEMP\smoke-100" -Scale 1
+
+      - name: Smoke test (150% scaling)
+        if: always()
+        shell: pwsh
+        run: ./.github/smoke.ps1 -Out "$env:RUNNER_TEMP\smoke-150" -Scale 1.5
+
+      - name: Upload screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: |
+            ${{ runner.temp }}/smoke-100
+            ${{ runner.temp }}/smoke-150
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            app/dist/*.exe

@@ -18,6 +18,7 @@
   --side-w: 288px;
   --insp-w: 400px;
   --head-h: 44px;
+  --winbar-h: 32px;
   --sb-h: 24px;
 }
 * { box-sizing: border-box; }
@@ -184,8 +185,15 @@ button.sb-item:hover { background: var(--line); color: var(--text); }
 /* ------------------------------------------------------------ inspector */
 .inspector { background: var(--bg); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .insp-head { height: var(--head-h); display: flex; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-body.platform-win32 .insp-head { padding-right: 150px; }
-.tabs { display: flex; gap: 0; }
+/* Windows: the caption buttons (138px+, more with display scaling) live in their own 32px bar across the top,
+   so nothing in the app sits under them. */
+.winbar { display: none; }
+body.platform-win32 .winbar { display: flex; align-items: center; gap: 8px; height: var(--winbar-h); padding: 0 12px;
+  background: #0d0e12; border-bottom: 1px solid var(--line); color: var(--faint); font-size: 12px; user-select: none; }
+body.platform-win32 .winbar .mark { width: 10px; height: 10px; }
+body.platform-win32 .app { height: calc(100vh - var(--winbar-h)); }
+.tabs { display: flex; gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { flex: none; white-space: nowrap; }
 .tab { padding: 3px 8px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
 .tab::before { content: " "; white-space: pre; }
 .tab:hover { color: var(--text); }
@@ -302,6 +310,7 @@ pre.code { margin: 6px 0 0; max-height: 300px; overflow: auto; padding: 8px; bac
 .toast button::before { content: "["; } .toast button::after { content: "]"; }
 
 @media (max-width: 1200px) { :root { --insp-w: 340px; --side-w: 250px; } }
+@media (max-width: 1100px) { :root { --side-w: 220px; } }
 
 /* ================================================================
    PIXEL SKIN — matches Shifted's art: pixel fonts from WBP_MainMenu,

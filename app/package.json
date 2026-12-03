@@ -1,7 +1,7 @@
 {
   "name": "shifted-assistant",
   "productName": "Shifted Assistant",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Companion app for Claude Code + Unreal Engine: live activity, approve/deny edits, change history.",
   "main": "main.js",
   "author": "SomethingTuff Studios",
@@ -23,7 +23,7 @@
       "main.js",
       "preload.js",
       "diff.js",
-      "tasks.js", "graphimg.js",
+      "tasks.js", "graphimg.js", "smoke.js",
       "renderer/**",
       "unreal/**",
       "package.json"

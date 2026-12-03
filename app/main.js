@@ -18,6 +18,11 @@ const APP_PORT = 47710;
 const UNREAL_PORT = 47700;
 const DATA_DIR = path.join(os.homedir(), ".shifted-assistant");
 const UNREAL_DIR = path.join(DATA_DIR, "unreal");
+// Unreal's "py <file>" console command splits at spaces, so on Windows a user folder like "C:\\Users\\Jo Smith"
+// would break it. Then the Python goes to the shared Public folder instead, which never has spaces.
+const PY_DIR = process.platform === "win32" && /\s/.test(UNREAL_DIR)
+  ? path.join(process.env.PUBLIC || "C:\\Users\\Public", "ShiftedAssistant", "unreal") : UNREAL_DIR;
+const LISTENER = path.join(PY_DIR, "editor_listener.py");
 const BRIDGE_FILE = path.join(DATA_DIR, "bridge.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const HISTORY_FILE = path.join(DATA_DIR, "history.json");
@@ -47,10 +52,13 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 1));
 }
 function setupDataDir() {
-  fs.mkdirSync(UNREAL_DIR, { recursive: true });
   // copy the in-editor Python to a stable path without spaces (app bundles can move)
-  for (const f of ["editor_listener.py", "sa_tools.py", "summarize.py", "sa_layout.py"]) {
-    fs.copyFileSync(path.join(__dirname, "unreal", f), path.join(UNREAL_DIR, f));
+  for (const dir of new Set([UNREAL_DIR, PY_DIR])) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of ["editor_listener.py", "sa_tools.py", "summarize.py", "sa_layout.py"])
+        fs.copyFileSync(path.join(__dirname, "unreal", f), path.join(dir, f));
+    } catch (e) { console.error("copy python to", dir, e.message); }
   }
   let bridge = readJson(BRIDGE_FILE, null);
   if (!bridge || !bridge.token) {
@@ -88,7 +96,7 @@ function unrealRun(code, timeoutMs = 300000) {
     sock.on("error", (e) => {
       clearTimeout(timer);
       reject(new Error("Unreal Editor is not connected. Open the project from Shifted Assistant (Open in Unreal), " +
-        "or in an open editor type in the Cmd console:  py \"" + path.join(UNREAL_DIR, "editor_listener.py") + "\"  (" + e.code + ")"));
+        "or in an open editor type in the Cmd console:  py " + LISTENER.replace(/\\/g, "/") + "  (" + e.code + ")"));
     });
   });
 }
@@ -661,22 +669,45 @@ async function launchUnreal(interactive) {
     engine = settings.enginePath = r.filePaths[0];
     writeJson(SETTINGS_FILE, settings);
   }
-  const listener = path.join(UNREAL_DIR, "editor_listener.py");
+  const listener = LISTENER;
   // Not -ExecutePythonScript: in UE 5.8 that runs the script and then quits the editor (QUIT_EDITOR).
   // -ExecCmds runs "py <file>" as a console command once the editor is up and leaves it open.
   const listenerArg = listener.replace(/\\/g, "/");
   const args = [settings.projectPath, "-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities", `-ExecCmds=py ${listenerArg}`];
   let child;
-  if (process.platform === "win32") {
-    const line = [`"${settings.projectPath}"`, args[1], `-ExecCmds="py ${listenerArg}"`].join(" ");
-    child = spawn(`"${engine}"`, [line], { detached: true, stdio: "ignore", windowsVerbatimArguments: true, shell: false });
-  } else {
-    child = spawn(engine, args, { detached: true, stdio: "ignore" });
+  try {
+    if (process.platform === "win32") {
+      // The file must be the bare path: with quotes around it Windows can't find it (ENOENT).
+      // Verbatim arguments keep -ExecCmds="py …" intact; argv0 is quoted so Unreal reads its own path correctly.
+      const line = [`"${settings.projectPath}"`, args[1], `-ExecCmds="py ${listenerArg}"`].join(" ");
+      child = spawn(engine, [line], { argv0: `"${engine}"`, detached: true, stdio: "ignore", windowsVerbatimArguments: true, shell: false });
+    } else {
+      child = spawn(engine, args, { detached: true, stdio: "ignore" });
+    }
+  } catch (e) {
+    return launchFailed(engine, e);
   }
+  // A failed spawn is reported asynchronously. Without a handler it crashes the whole app.
+  const failed = await new Promise((resolve) => {
+    child.once("error", (e) => resolve(e));
+    child.once("spawn", () => resolve(null));
+  });
+  if (failed) return launchFailed(engine, failed);
+  child.on("error", () => {});
   child.unref();
   settings.unrealOpen = true;
   writeJson(SETTINGS_FILE, settings);
   return { ok: true, project: settings.projectPath, engine };
+}
+
+function launchFailed(engine, e) {
+  // Forget a picked engine path that doesn't work, so the next click asks again.
+  const picked = settings.enginePath === engine;
+  if (picked) { delete settings.enginePath; writeJson(SETTINGS_FILE, settings); }
+  const error = `Couldn't start Unreal (${e.code || e.message}).\n${engine}`;
+  if (win && !win.isDestroyed()) dialog.showMessageBox(win, { type: "error", message: "Couldn't start Unreal",
+    detail: `${e.code || e.message}\n\n${engine}${picked ? "\n\nClick unreal again to pick UnrealEditor.exe." : ""}` });
+  return { ok: false, error };
 }
 
 function unrealRunning() {
@@ -707,6 +738,7 @@ function applyLoginItem() {
 }
 let restoredOnce = false;
 async function restoreOnLaunch(cols, rows) {
+  if (process.env.SHIFTED_SMOKE) return;
   if (restoredOnce) return;
   restoredOnce = true;
   // 1. Claude Code in every task that was running, at the size the window's terminal really is
@@ -723,25 +755,52 @@ async function restoreOnLaunch(cols, rows) {
 // ---------------------------------------------------------------- claude code setup
 function findClaude() {
   const home = os.homedir();
+  if (claudePath && fs.existsSync(claudePath)) return claudePath;
   const cands = process.platform === "win32"
-    ? [path.join(home, ".local", "bin", "claude.exe"), path.join(process.env.APPDATA || "", "npm", "claude.cmd")]
+    ? [path.join(home, ".local", "bin", "claude.exe"), path.join(process.env.LOCALAPPDATA || "", "Programs", "claude", "claude.exe"),
+       path.join(process.env.APPDATA || "", "npm", "claude.cmd")]
     : [path.join(home, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
-  return cands.find((c) => c && fs.existsSync(c)) || "claude";
+  let hit = cands.find((c) => c && fs.existsSync(c));
+  if (!hit && process.platform === "win32") {
+    // anything else on PATH (winget, scoop, custom installs); prefer a real .exe over a .cmd shim
+    try {
+      const found = require("child_process").execFileSync("where.exe", ["claude"], { encoding: "utf8", timeout: 5000, windowsHide: true })
+        .split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      hit = found.find((f) => /\.exe$/i.test(f)) || found.find((f) => /\.(cmd|bat)$/i.test(f));
+    } catch {}
+  }
+  if (hit) claudePath = hit;
+  return hit || "claude";
 }
+let claudePath = null;
 function pluginRoot() {
   // packaged: resources/marketplace ; dev: repo root
   const packaged = path.join(process.resourcesPath || "", "marketplace");
   return fs.existsSync(path.join(packaged, ".claude-plugin", "marketplace.json")) ? packaged : path.join(__dirname, "..");
 }
 function run(cmd, args) {
-  return new Promise((resolve) => execFile(cmd, args, { timeout: 120000, shell: process.platform === "win32" },
+  const win32 = process.platform === "win32";
+  // On Windows a .cmd shim needs cmd.exe (shell); then every argument has to be quoted by hand.
+  const q = (a) => /[\s"&|<>^()%!]/.test(a) ? `"${String(a).replace(/"/g, '""')}"` : a;
+  const viaShell = win32 && !/\.exe$/i.test(cmd);
+  if (viaShell) { args = args.map(q); cmd = q(cmd); }
+  return new Promise((resolve) => execFile(cmd, args, { timeout: 120000, shell: viaShell, windowsHide: true },
     (err, stdout, stderr) => resolve({ ok: !err, out: ((stdout || "") + (stderr || "")).trim() || (err && err.message) || "" })));
+}
+// The plugin's hooks call this app. While the app is closed they'd fail after every tool call in every
+// Claude Code session, so the plugin is switched on at start and off at quit.
+let pluginToggledOn = false;
+async function setPluginEnabled(on) {
+  if (process.env.SHIFTED_KEEP_PLUGIN) return;
+  const r = await run(findClaude(), ["plugin", on ? "enable" : "disable", `${PLUGIN}@shifted-tools`]);
+  if (on) pluginToggledOn = r.ok || /already enabled/i.test(r.out);
 }
 ipcMain.handle("install-plugin", async () => {
   const claude = findClaude();
   const root = pluginRoot();
   const a = await run(claude, ["plugin", "marketplace", "add", root]);
   const b = await run(claude, ["plugin", "install", `${PLUGIN}@shifted-tools`]);
+  await setPluginEnabled(true);
   return { ok: b.ok || /already/i.test(b.out), log: `$ claude plugin marketplace add ${root}\n${a.out}\n\n$ claude plugin install ${PLUGIN}@shifted-tools\n${b.out}` };
 });
 
@@ -861,7 +920,7 @@ ipcMain.handle("state", () => ({
   projectDir: projectDir(),
   platform: process.platform,
   pending: [...pending.values()].map((p) => p.card),
-  listenerCmd: `py "${path.join(UNREAL_DIR, "editor_listener.py")}"`,
+  listenerCmd: `py ${LISTENER.replace(/\\/g, "/")}`,
 }));
 ipcMain.handle("open-path", (_e, p) => shell.openPath(p));
 ipcMain.handle("open-external", (_e, url) => { if (/^https?:\/\//i.test(String(url))) shell.openExternal(url); });
@@ -897,12 +956,15 @@ function createWindow() {
     const a = d.workArea;
     return b.x < a.x + a.width - 100 && b.x + b.width > a.x + 100 && b.y >= a.y - 20 && b.y < a.y + a.height - 100;
   });
+  // Windows laptops usually run at 125-150% scaling, so a 1080p screen is only ~1280x680 usable: fit to it.
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const fitW = Math.min(1440, Math.round(wa.width * 0.92)), fitH = Math.min(900, Math.round(wa.height * 0.92));
   win = new BrowserWindow({
-    width: b.width || 1440, height: b.height || 900, ...(onScreen ? { x: b.x, y: b.y } : {}),
-    minWidth: 980, minHeight: 600, title: "Shifted Assistant",
+    width: onScreen ? b.width : fitW, height: onScreen ? b.height : fitH, ...(onScreen ? { x: b.x, y: b.y } : {}),
+    minWidth: Math.min(980, wa.width), minHeight: Math.min(600, wa.height), title: "Shifted Assistant",
     backgroundColor: "#0d0e12",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    titleBarOverlay: process.platform === "win32" ? { color: "#0d0e12", symbolColor: "#a7abb8", height: 44 } : undefined,
+    titleBarOverlay: process.platform === "win32" ? { color: "#0d0e12", symbolColor: "#a7abb8", height: 32 } : undefined,
     trafficLightPosition: { x: 16, y: 15 },
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -928,6 +990,7 @@ function createWindow() {
   win.webContents.once("did-finish-load", () => setTimeout(() => restoreOnLaunch().catch((e) => console.error("restore", e)), 15000));
 }
 
+if (process.env.SHIFTED_SMOKE_SCALE) app.commandLine.appendSwitch("force-device-scale-factor", process.env.SHIFTED_SMOKE_SCALE);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { if (win) { win.show(); win.focus(); } });
@@ -939,9 +1002,20 @@ else {
     pruneShots();
     startServer();
     createWindow();
+    if (process.env.SHIFTED_SMOKE)
+      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER });
+    else setPluginEnabled(true).catch(() => {});
     pollUnreal();
     setInterval(async () => { await pollUnreal(); trackUnrealOpen(); }, 5000);
   });
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", () => { if (tasks) tasks.stopAll(); saveSessions(); });
+  let quitReady = false;
+  app.on("before-quit", (e) => {
+    if (tasks) tasks.stopAll();
+    saveSessions();
+    if (quitReady || !pluginToggledOn) return;
+    e.preventDefault();
+    quitReady = true;
+    Promise.race([setPluginEnabled(false), new Promise((r) => setTimeout(r, 4000))]).finally(() => app.quit());
+  });
 }

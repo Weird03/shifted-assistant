@@ -1,0 +1,104 @@
+// Smoke test, used by the Windows CI job (and runnable anywhere): SHIFTED_SMOKE=<output folder>.
+// Takes screenshots at common laptop sizes, checks that nothing sits under the window buttons,
+// launches a stand-in "Unreal" to check the command line, and finds and runs Claude Code.
+const fs = require("fs");
+const path = require("path");
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener }) {
+  const out = process.env.SHIFTED_SMOKE;
+  fs.mkdirSync(out, { recursive: true });
+  const report = { platform: process.platform, scale: null, checks: [] };
+  const check = (name, ok, detail) => { report.checks.push({ name, ok: !!ok, detail }); console.log(`[smoke] ${ok ? "PASS" : "FAIL"} ${name}`, detail || ""); };
+  const save = () => fs.writeFileSync(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+
+  try {
+    const win = getWin();
+    await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once("did-finish-load", r) : r()));
+    await wait(2500);
+    const js = (code) => win.webContents.executeJavaScript(code, true);
+    report.scale = await js("window.devicePixelRatio");
+
+    // ---- layout at several window sizes, every right-hand tab
+    for (const [w, h] of [[980, 600], [1280, 680], [1440, 900]]) {
+      win.setContentSize(w, h);
+      await wait(700);
+      const geo = await js(`(() => {
+        const o = navigator.windowControlsOverlay;
+        const free = o && o.visible ? o.getTitlebarAreaRect() : null;
+        const vw = innerWidth;
+        const tabs = [...document.querySelectorAll(".inspector .tab")].map((t) => {
+          const r = t.getBoundingClientRect(); return { tab: t.dataset.tab, l: r.left, r: r.right, t: r.top, b: r.bottom };
+        });
+        const box = document.querySelector(".inspector .tabs").getBoundingClientRect();
+        return { vw, vh: innerHeight, free: free && { x: free.x, w: free.width, h: free.height }, tabs, box: { l: box.left, r: box.right } };
+      })()`);
+      const under = geo.free ? geo.tabs.filter((t) => t.t < geo.free.h && t.r > geo.free.x + geo.free.w) : [];
+      const clipped = geo.tabs.filter((t) => t.r > geo.vw + 0.5 || t.r > geo.box.r + 0.5);
+      check(`tabs clear of window buttons at ${w}x${h}`, under.length === 0, under.length ? JSON.stringify(under) : "");
+      check(`tabs fully visible at ${w}x${h}`, clipped.length === 0, clipped.length ? JSON.stringify({ clipped, box: geo.box, vw: geo.vw }) : "");
+      for (const tab of ["review", "changes"]) {
+        await js(`document.querySelector('.inspector .tab[data-tab="${tab}"]').click()`);
+        await wait(250);
+        const img = await win.webContents.capturePage();
+        fs.writeFileSync(path.join(out, `app-${w}x${h}-${tab}.png`), img.toPNG());
+      }
+    }
+    win.setContentSize(1280, 680);
+
+    // ---- Claude Code
+    const claude = findClaude();
+    check("found Claude Code", claude !== "claude", claude);
+    const v = await run(claude, ["--version"]);
+    check("claude --version runs", v.ok, v.out.slice(0, 200));
+    if (process.env.SHIFTED_SMOKE_MARKETPLACE) {
+      const m = await run(claude, ["plugin", "marketplace", "add", process.env.SHIFTED_SMOKE_MARKETPLACE]);
+      check("plugin marketplace add (path with spaces)", m.ok || /already/i.test(m.out), m.out.slice(0, 300));
+    }
+    try {
+      const pty = require("node-pty");
+      let file = claude, args = ["--version"];
+      if (process.platform === "win32" && /\.(cmd|bat)$/i.test(claude)) { file = "cmd.exe"; args = ["/c", claude, "--version"]; }
+      const text = await new Promise((resolve) => {
+        let buf = "";
+        const p = pty.spawn(file, args, { cols: 100, rows: 20, cwd: process.cwd(), env: process.env });
+        p.onData((d) => (buf += d));
+        p.onExit(() => resolve(buf));
+        setTimeout(() => { try { p.kill(); } catch {} resolve(buf); }, 20000);
+      });
+      check("claude runs in the app terminal (node-pty)", /\d+\.\d+\.\d+/.test(text), text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").trim().slice(0, 200));
+    } catch (e) {
+      check("claude runs in the app terminal (node-pty)", false, e.message);
+    }
+
+    // ---- launching Unreal (a stand-in exe that records its command line)
+    if (process.env.SHIFTED_SMOKE_ENGINE) {
+      settings.enginePath = process.env.SHIFTED_SMOKE_ENGINE;
+      settings.projectPath = process.env.SHIFTED_SMOKE_PROJECT;
+      const r = await launchUnreal(false);
+      check("launch Unreal returns ok", r.ok, JSON.stringify(r));
+      const rec = process.env.SHIFTED_SMOKE_ENGINE_LOG;
+      for (let i = 0; i < 40 && !(rec && fs.existsSync(rec)); i++) await wait(250);
+      let got = null;
+      try { got = JSON.parse(fs.readFileSync(rec, "utf8")); } catch {}
+      const args = got ? got.argv.slice(1) : [];
+      check("Unreal got the project path", args[0] === settings.projectPath, JSON.stringify(got));
+      check("Unreal got the Python flag", args[1] === "-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities", args[1]);
+      check("Unreal got -ExecCmds with the listener", args[2] === `-ExecCmds=py ${listener.replace(/\\/g, "/")}`, args[2]);
+      check("listener path has no spaces", !/\s/.test(listener), listener);
+      // a missing editor must show an error, not crash the app
+      settings.enginePath = path.join(path.dirname(settings.enginePath), "Missing", "UnrealEditor.exe");
+      fs.mkdirSync(path.dirname(settings.enginePath), { recursive: true });
+      fs.writeFileSync(settings.enginePath, "not a program");
+      const bad = await launchUnreal(false).catch((e) => ({ ok: false, threw: e.message }));
+      check("broken editor path fails without crashing", bad.ok === false && !bad.threw, JSON.stringify(bad));
+    }
+  } catch (e) {
+    check("smoke test ran to the end", false, e.stack);
+  }
+  report.ok = report.checks.every((c) => c.ok);
+  save();
+  console.log(`[smoke] ${report.ok ? "ALL PASSED" : "FAILURES"} — ${out}`);
+  app.exit(report.ok ? 0 : 1);
+};

@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac --arm64 --x64",
+    "dist:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64 --x64",
     "dist:win": "electron-builder --win --x64",
     "postinstall": "node -e \"const fs=require('fs'),g=require('path');for(const a of ['darwin-arm64','darwin-x64']){const f=g.join('node_modules','node-pty','prebuilds',a,'spawn-helper');try{fs.chmodSync(f,0o755)}catch{}}\""
   },

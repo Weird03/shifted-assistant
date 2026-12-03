@@ -18,7 +18,7 @@ Each person uses **their own Claude account** through Claude Code. The app never
    - Mac: open the `.dmg` (`-arm64` for Apple silicon, the other for Intel) and drag the app to Applications. The first time, right-click the app → *Open* (it's unsigned).
 3. Open Shifted Assistant and click **Set up Claude Code**. This installs the `shifted-assistant` plugin into Claude Code. Restart Claude Code afterwards.
 4. Click **Open in Unreal** and pick `Shifted.uproject` the first time. Unreal opens with the assistant bridge turned on.
-   - Already have Unreal open? Run the `py "…/editor_listener.py"` command shown when you hover the Unreal status pill, in Unreal's **Cmd** console.
+   - Already have Unreal open? Run the `py …/editor_listener.py` command shown when you hover the Unreal status pill, in Unreal's **Cmd** console.
 
 Then click **New task** (⌘N / Ctrl+N) and describe what you want, e.g. *"how does the keycard door work?"* or *"make keycard doors close 3 seconds after opening"*.
 
@@ -36,6 +36,9 @@ Don't like an applied edit? In History, click **Discard unsaved changes** (it re
 - Local files in `~/.shifted-assistant/`: the bridge key, settings, history, and the in-editor Python.
 - Ports on **127.0.0.1 only** (this computer): 47710 (app ↔ Claude Code) and 47700 (app ↔ Unreal). Requests need a secret key and must come from this computer.
 
+## When the app is closed
+The app switches its Claude Code plugin on when it starts and off when it quits, so Claude Code sessions don't show hook errors while the app isn't running. A session that was already open when you quit the app keeps the plugin until you restart it.
+
 ## For developers
 ```
 app/        Electron app (main.js = MCP server + hooks + approvals; renderer/ = UI; unreal/ = Python that runs inside Unreal)
@@ -43,3 +46,5 @@ plugin/     Claude Code plugin (hooks + MCP config + Blueprint-editing skill), s
 ```
 - Run from source: `cd app && npm install && npm start`
 - Build: `npm run dist:mac` / `npm run dist:win` (outputs to `app/dist/`)
+- Every push to `main` builds the Windows installer on a real Windows machine (GitHub Actions), installs it, and runs a smoke test at 100% and 150% display scaling: layout, finding and running Claude Code, and the Unreal launch command line. Screenshots and the installers are attached to each run.
+- Smoke test locally: `SHIFTED_SMOKE=/some/folder npm start`

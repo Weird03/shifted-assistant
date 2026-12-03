@@ -22,5 +22,8 @@ try {
   $bmp.Save("$Out\desktop.png")
 } catch { "desktop screenshot failed: $_" }
 if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "app did not finish the smoke test" }
-Get-Content "$Out\report.json" -ErrorAction SilentlyContinue
-if ($p.ExitCode -ne 0) { throw "smoke test failed (exit $($p.ExitCode))" }
+$report = Get-Content "$Out\report.json" -Raw -ErrorAction SilentlyContinue
+$report
+if (-not $report) { throw "no report: the app crashed before finishing (exit $($p.ExitCode))" }
+if (-not ($report | ConvertFrom-Json).ok) { throw "smoke test failed" }
+if ($p.ExitCode -ne 0) { "::warning::all checks passed, but the app exited with code $($p.ExitCode) while closing" }

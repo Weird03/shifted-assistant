@@ -147,5 +147,8 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
   report.ok = report.checks.every((c) => c.ok);
   save();
   console.log(`[smoke] ${report.ok ? "ALL PASSED" : "FAILURES"} — ${out}`);
+  // close the window first; a hard exit with the GPU process mid-frame occasionally crashed on Windows
+  try { const w = getWin(); if (w && !w.isDestroyed()) w.destroy(); } catch {}
+  await wait(800);
   app.exit(report.ok ? 0 : 1);
 };

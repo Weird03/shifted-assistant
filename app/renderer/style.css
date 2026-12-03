@@ -567,3 +567,10 @@ body.clean-font .md-h1, body.clean-font .md-h2 { font-size: 14px; }
 .img-close { float: right; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; }
 
 .restore-btn { width: 32px; padding: 0; font-size: 15px; flex: 0 0 auto; }
+
+/* Narrow windows (common on Windows at 125-150% scaling): sidebar controls shrink instead of spilling under the middle column */
+.app > * { min-width: 0; }
+.sidebar { overflow: hidden; }
+.side-row .filter { flex: 1 1 0; min-width: 0; width: 0; }
+.side-row .restore-btn { flex: none; }
+.new-task { min-width: 0; white-space: nowrap; overflow: hidden; }

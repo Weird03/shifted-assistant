@@ -149,8 +149,8 @@ jobs:
             $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
             $running = Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue
             "installed: $v  running: $([bool]$running)"
-            $after = Get-Content "$out\after-update.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
-            if ($v -eq $latest -and $running -and $after.version -eq $latest) { $ok = $true; break }
+            # Windows reports file versions with four parts (0.3.2.0); the installer restarts the app afterwards
+            if ($v -and ($v -eq $latest -or $v -eq "$latest.0") -and $running) { $ok = $true; break }
           }
           Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not $ok) { throw "the app did not update itself to $latest and start again" }

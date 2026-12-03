@@ -1,0 +1,161 @@
+{
+  "description": "Reports Claude's activity to the Shifted Assistant app and asks it to approve Unreal edits.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/SessionStart",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/UserPromptSubmit",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_shifted-assistant_unreal__unreal_(edit|save|discard)",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/PreToolUse",
+            "timeout": 600,
+            "onFailure": "block",
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "^(?!mcp__plugin_shifted-assistant_unreal__unreal_(edit|save|discard)$).*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/PreToolUse",
+            "timeout": 10,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/PostToolUse",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/PostToolUseFailure",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/Notification",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/Stop",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47710/hook/SessionEnd",
+            "timeout": 5,
+            "headers": {
+              "X-Shifted-Task": "$SHIFTED_TASK_ID"
+            },
+            "allowedEnvVars": [
+              "SHIFTED_TASK_ID"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

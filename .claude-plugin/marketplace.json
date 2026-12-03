@@ -1,0 +1,12 @@
+{
+  "name": "shifted-tools",
+  "description": "Tools for the Shifted (SomethingTuff Studios) Unreal project",
+  "owner": { "name": "SomethingTuff Studios" },
+  "plugins": [
+    {
+      "name": "shifted-assistant",
+      "source": "./plugin",
+      "description": "Connects Claude Code to the Shifted Assistant app: Unreal Editor tools, approve/deny for every edit, live activity feed."
+    }
+  ]
+}

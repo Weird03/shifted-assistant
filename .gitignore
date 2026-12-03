@@ -1,0 +1,7 @@
+node_modules/
+app/dist/
+releases/
+old-ui/
+__pycache__/
+*.pyc
+.DS_Store

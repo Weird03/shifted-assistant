@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; font-src 'self' data:">
+  <title>Shifted Assistant</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- ============================================================ sidebar -->
+    <aside class="sidebar">
+      <div class="side-top drag">
+        <div class="brand"><span class="mark" aria-hidden="true"></span><span>shifted<span class="dim">/</span>assistant</span><span class="ver">v0.3</span></div>
+      </div>
+      <div class="side-actions">
+        <button id="new-task" class="new-task">
+          <span class="plus" aria-hidden="true">+</span>new task<kbd id="kbd-new">⌘N</kbd>
+        </button>
+        <div class="side-row">
+          <input id="filter" class="filter" type="search" placeholder="/ filter" aria-label="Filter tasks">
+          <button id="restore-btn" class="btn ghost small restore-btn" title="Restore an earlier Claude Code conversation in this project" aria-label="Restore a conversation">↺</button>
+        </div>
+      </div>
+      <nav id="task-list" class="task-list" aria-label="Tasks"></nav>
+    </aside>
+
+    <!-- ============================================================ main -->
+    <main class="main">
+      <header class="main-head drag">
+        <div class="head-left">
+          <h1 id="task-title" class="task-title" title="Double-click to rename"></h1>
+          <span id="task-chip" class="chip-status"></span>
+        </div>
+        <div class="head-actions">
+          <button id="btn-snip" class="btn ghost hidden" title="Snip part of the screen and give it to Claude (⌘⇧S / Ctrl+Shift+S). You can also paste or drop images on the terminal.">screenshot</button>
+          <button id="btn-run" class="btn ghost hidden"></button>
+          <button id="btn-done" class="btn ghost hidden"></button>
+          <button id="btn-more" class="icon-btn hidden" aria-label="More" title="Delete task">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section id="terms" class="terms"><div id="drop-hint" class="drop-hint hidden">drop to give it to Claude</div></section>
+
+      <section id="overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <div class="overlay-title" id="overlay-title">Claude isn't running for this task</div>
+          <p id="overlay-text" class="muted">Pick up where it left off. The conversation is kept.</p>
+          <button id="overlay-btn" class="btn primary">Resume</button>
+        </div>
+      </section>
+
+      <section id="session-view" class="session-view hidden">
+        <div class="sv-note">This Claude Code session was started outside the app. You can follow it and approve its edits here.
+          <button id="sv-adopt" class="btn small">open as task</button></div>
+        <div id="sv-feed" class="feed"></div>
+      </section>
+
+      <section id="welcome" class="welcome hidden">
+        <div class="welcome-inner">
+<div class="game-title" aria-hidden="true">SHIFTED</div><div class="game-sub">assistant // lab terminal</div>
+          <h2>what should claude work on?</h2>
+          <p class="muted">Each task gets its own Claude Code. Nothing in Unreal changes until you approve it.</p>
+          <form id="quick-form" class="quick">
+            <span class="prompt-sym" aria-hidden="true">❯</span>
+            <textarea id="quick-prompt" rows="3" placeholder="e.g. Add a Loop checkbox to BP_Jukebox so music can repeat"></textarea>
+            <div class="quick-row"><span class="muted small">↵ start · ⇧↵ newline</span><button class="btn primary" type="submit">start task</button></div>
+          </form>
+          <ol class="steps">
+            <li id="step-claude"><span class="step-dot"></span><div><b>Claude Code plugin</b><span class="muted">Connects Claude Code to this app.</span></div><button class="btn ghost small" data-act="setup">Set up</button></li>
+            <li id="step-project"><span class="step-dot"></span><div><b>Project</b><span class="muted" id="step-project-text">Pick Shifted.uproject.</span></div><button class="btn ghost small" data-act="project">Pick</button></li>
+            <li id="step-unreal"><span class="step-dot"></span><div><b>Unreal Editor</b><span class="muted" id="step-unreal-text">Open the project with the assistant turned on.</span></div><button class="btn ghost small" data-act="unreal">Open</button></li>
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================ inspector -->
+    <aside class="inspector">
+      <div class="insp-head drag">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="review" role="tab">review <span id="review-count" class="count hidden">0</span></button>
+          <button class="tab" data-tab="plan" role="tab">plan</button>
+          <button class="tab" data-tab="changes" role="tab">changes <span id="changes-count" class="count subtle hidden">0</span></button>
+          <button class="tab" data-tab="activity" role="tab">activity</button>
+        </div>
+      </div>
+      <div class="insp-body">
+        <div id="tab-review" class="panel"></div>
+        <div id="tab-plan" class="panel hidden"></div>
+        <div id="tab-changes" class="panel hidden"></div>
+        <div id="tab-activity" class="panel hidden"></div>
+      </div>
+    </aside>
+
+    <footer class="statusbar">
+      <span class="sb-mode">SHIFTED</span>
+      <button id="ue-status" class="sb-item" title=""><span id="ue-dot" class="dot off"></span>unreal <span id="ue-text" class="v">not connected</span></button>
+      <button id="project-btn" class="sb-item" title="Pick the .uproject Claude works in"><span id="project-text">no project</span></button>
+      <span id="sb-tasks" class="sb-item plain"></span>
+      <span id="sb-review" class="sb-item plain warn hidden"></span>
+      <span class="sb-spacer"></span>
+      <span class="sb-item plain dim" id="sb-keys">⌘N new · ⌘1-9 switch</span>
+      <button id="restore-toggle" class="sb-item" title="After a restart or shutdown: open this app at login, reopen Unreal if it was open, and resume running tasks">restore: on</button>
+      <button id="font-toggle" class="sb-item">font: pixel</button>
+      <button id="setup" class="sb-item" title="Install/refresh the Claude Code plugin">setup</button>
+      <span class="sb-item plain dim" id="sb-clock"></span>
+    </footer>
+  </div>
+
+  <dialog id="new-dialog" class="dialog">
+    <form id="new-form" method="dialog">
+      <h3>┌─ new task</h3>
+      <label class="field"><span>what should claude do?</span>
+        <textarea id="new-prompt" rows="5" placeholder="Describe the change or question. Claude reads the project first and asks before editing anything." required></textarea></label>
+      <label class="field"><span>name <em class="muted">(optional)</em></span>
+        <input id="new-title" type="text" placeholder="Short name for the sidebar"></label>
+      <div class="dialog-actions">
+        <span class="muted small">⌘↵ start · esc cancel</span>
+        <button type="button" class="btn ghost" id="new-cancel">cancel</button>
+        <button type="submit" class="btn primary" value="ok">start task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="restore-dialog" class="dialog wide">
+    <h3>┌─ restore a conversation</h3>
+    <p class="muted small">Earlier Claude Code conversations in this project. Picking one makes it a task and resumes it where it stopped.</p>
+    <div id="restore-list" class="restore-list"></div>
+    <form method="dialog" class="dialog-actions"><button class="btn ghost">close</button></form>
+  </dialog>
+
+  <dialog id="img-dialog" class="dialog img-dialog"><form method="dialog"><button class="img-close" aria-label="Close">✕</button></form><img id="img-big" alt="Graph layout"></dialog>
+
+  <dialog id="modal" class="dialog">
+    <h3 id="modal-title"></h3>
+    <pre id="modal-body" class="modal-body"></pre>
+    <form method="dialog" class="dialog-actions"><button class="btn primary">OK</button></form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

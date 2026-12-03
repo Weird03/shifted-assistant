@@ -530,6 +530,7 @@ function updateLabel(u) {
   if (u.status === "available") return `update ${u.version} ↑`;
   if (u.status === "downloading") return `downloading ${u.percent || 0}%`;
   if (u.status === "ready") return "restart to update";
+  if (u.status === "installing") return "restarting…";
   return "";
 }
 function renderUpdate(u) {
@@ -541,16 +542,19 @@ function renderUpdate(u) {
   if (UPD.current) $("app-ver").textContent = "v" + UPD.current;
   if (!$("update-dialog").open) return;
   const can = UPD.canInstall;
-  $("update-head").textContent = UPD.status === "ready" ? `Version ${UPD.version} is downloaded. Restart to finish; your tasks come back afterwards.`
+  $("update-head").textContent = UPD.status === "installing" ? `Installing ${UPD.version} and restarting. Your tasks come back in a moment.`
+    : UPD.status === "ready" ? `Version ${UPD.version} is downloaded. Restart to finish; your tasks come back afterwards.`
     : UPD.status === "downloading" ? `Downloading version ${UPD.version}… ${UPD.percent || 0}%`
     : `Version ${UPD.version} is out. You have ${UPD.current}.`;
   $("update-notes").replaceChildren(md((UPD.notes || "").replace(/## Download[\s\S]*?(?=\n## |$)/, "").trim() || "No release notes."));
   $("update-error").textContent = UPD.error || "";
   $("update-error").classList.toggle("hidden", !UPD.error);
   const go = $("update-go");
-  go.disabled = UPD.status === "downloading";
-  go.textContent = UPD.status === "ready" ? "restart now" : UPD.status === "downloading" ? "downloading…" : can ? "update now" : "open download page";
-  $("update-foot").textContent = can ? "Downloads in the background." : "Install the new version over this one. Your tasks and history are kept.";
+  go.disabled = UPD.status === "downloading" || UPD.status === "installing";
+  go.textContent = UPD.status === "ready" ? "restart now" : UPD.status === "downloading" ? `downloading ${UPD.percent || 0}%`
+    : UPD.status === "installing" ? "restarting…" : can ? "update now" : "open download page";
+  $("update-foot").textContent = can ? "Downloads, installs and restarts. Your tasks come back afterwards."
+    : "This copy is running from the disk image or a read-only folder, so it can't replace itself. Install the new version over it.";
 }
 function openUpdate() { $("update-dialog").showModal(); renderUpdate(); }
 $("update-btn").onclick = openUpdate;

@@ -910,7 +910,7 @@ const updates = updaterLib.create({
   beforeInstall: () => { updatingNow = true; if (tasks) tasks.stopAll(); saveSessions(); },
 });
 ipcMain.handle("update-check", () => updates.check(true));
-ipcMain.handle("update-download", () => updates.download());
+ipcMain.handle("update-download", () => updates.updateNow());
 ipcMain.handle("update-install", () => updates.install());
 ipcMain.handle("task-import", (_e, { sessionId, title }) => {
   if (!/^[0-9a-f-]{36}$/i.test(String(sessionId))) return null;

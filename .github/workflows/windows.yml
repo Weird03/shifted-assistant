@@ -102,6 +102,10 @@ jobs:
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) { gh release create $tag --draft --title "Shifted Assistant $ver" --notes "Release notes coming." }
           $files = Get-ChildItem app/dist -File | Where-Object { $_.Name -match '^(Shifted-Assistant-.*\.exe(\.blockmap)?|latest\.yml)$' } | ForEach-Object FullName
+          # checksums for the Windows files; scripts/release-mac.sh adds the Mac lines
+          $sums = Get-ChildItem app/dist -File -Filter "Shifted-Assistant-*.exe" | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("$PWD/app/dist/SHA256SUMS.txt", (($sums -join "`n") + "`n"))
+          $files += "$PWD/app/dist/SHA256SUMS.txt"
           $files
           gh release upload $tag @files --clobber
           if ($LASTEXITCODE -ne 0) { throw "upload failed" }
@@ -155,8 +159,38 @@ jobs:
           Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not $ok) { throw "the app did not update itself to $latest and start again" }
           "Updated from 0.0.1 to $latest and started again."
+      - name: Portable .exe updates itself too
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $latest = (gh release view --json tagName --jq .tagName).TrimStart("v")
+          $dir = "C:\Portable Test"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item app/dist/Shifted-Assistant-0.0.1-portable.exe "$dir\Shifted Assistant.exe"
+          $exe = "$dir\Shifted Assistant.exe"
+          "Portable before: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          $out = "$env:RUNNER_TEMP\update-portable"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $env:SHIFTED_SMOKE = $out
+          $env:SHIFTED_SMOKE_UPDATE = "1"
+          Start-Process $exe | Out-Null
+          $ok = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep 5
+            $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
+            $running = Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue
+            "portable file: $v  running: $([bool]$running)"
+            if ($v -and ($v -eq $latest -or $v -eq "$latest.0") -and $running) { $ok = $true; break }
+          }
+          Get-Content "$out\report.json" -ErrorAction SilentlyContinue
+          Get-Process -Name "Shifted Assistant" -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "the portable app did not replace itself with $latest and start again" }
+          "Portable updated from 0.0.1 to $latest and started again."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: update-test
-          path: ${{ runner.temp }}/update
+          path: |
+            ${{ runner.temp }}/update
+            ${{ runner.temp }}/update-portable

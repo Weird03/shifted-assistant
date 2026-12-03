@@ -44,15 +44,11 @@ jobs:
         run: |
           $eng = "C:\Program Files\Fake Epic\UE_5.8\Engine\Binaries\Win64"
           New-Item -ItemType Directory -Force $eng, "C:\Smoke Test\My Project", "C:\smoke" | Out-Null
+          # The stand-in "UnrealEditor.exe" is node.exe. Node runs its first argument as a script, and that's the
+          # .uproject, so the project file is a script that records the command line it was started with.
           Copy-Item (Get-Command node).Source "$eng\UnrealEditor.exe"
-          '{ "FileVersion": 3, "EngineAssociation": "5.8" }' | Set-Content "C:\Smoke Test\My Project\Shifted.uproject"
-          # The stand-in records the command line it was started with, then exits.
-          @'
-          if (!process.versions.electron) {
-            require("fs").writeFileSync(process.env.SHIFTED_SMOKE_ENGINE_LOG, JSON.stringify({ argv: process.argv }));
-            process.exit(0);
-          }
-          '@ | Set-Content C:\smoke\record.js
+          'require("fs").writeFileSync(process.env.SHIFTED_SMOKE_ENGINE_LOG, JSON.stringify({ argv: process.argv }))' |
+            Set-Content "C:\Smoke Test\My Project\Shifted.uproject"
           $res = Split-Path $env:APP_EXE
           Copy-Item -Recurse "$res\resources\marketplace" "C:\Smoke Test\market place"
 

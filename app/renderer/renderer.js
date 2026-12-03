@@ -189,8 +189,9 @@ async function makeTerm(id) {
     if (e.type !== "keydown") return true;
     const mod = S.platform === "darwin" ? e.metaKey : e.ctrlKey;
     const k = e.key.toLowerCase();
-    if (mod && k === "c" && term.hasSelection()) { navigator.clipboard.writeText(term.getSelection()); return false; }
+    if (mod && k === "c" && term.hasSelection()) { e.preventDefault(); navigator.clipboard.writeText(term.getSelection()); return false; }
     if (mod && k === "v" && S.platform !== "darwin") {
+      e.preventDefault(); // otherwise the browser's own paste event pastes the text a second time
       (async () => {
         try {
           for (const item of await navigator.clipboard.read()) {
@@ -819,6 +820,12 @@ window.sa.on("restored", ({ tasks, unreal }) => {
   S.platform = st.platform;
   document.body.classList.add("platform-" + st.platform);
   $("kbd-new").textContent = st.platform === "darwin" ? "⌘N" : "Ctrl+N";
+  if (st.platform !== "darwin") {
+    $("sb-keys").textContent = "Ctrl+N new · Ctrl+1-9 switch";
+    $("dlg-keys").textContent = "Ctrl+Enter start · Esc cancel";
+    $("quick-keys").textContent = "Enter start · Shift+Enter newline";
+    $("btn-snip").title = $("btn-snip").title.replace("⌘⇧S / ", "");
+  }
   S.projectDir = st.projectDir;
   for (const t of st.tasks) S.tasks.set(t.id, t);
   for (const s of st.sessions) S.sessions.set(s.id, s);

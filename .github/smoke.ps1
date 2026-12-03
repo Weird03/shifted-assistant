@@ -8,7 +8,6 @@ $env:SHIFTED_SMOKE_ENGINE = "C:\Program Files\Fake Epic\UE_5.8\Engine\Binaries\W
 $env:SHIFTED_SMOKE_PROJECT = "C:\Smoke Test\My Project\Shifted.uproject"
 $env:SHIFTED_SMOKE_ENGINE_LOG = "C:\smoke\engine-$Scale.json"
 $env:SHIFTED_SMOKE_MARKETPLACE = "C:\Smoke Test\market place"
-$env:NODE_OPTIONS = "--require C:\smoke\record.js"
 $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 Remove-Item $env:SHIFTED_SMOKE_ENGINE_LOG -ErrorAction SilentlyContinue
 

@@ -45,6 +45,17 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
         fs.writeFileSync(path.join(out, `app-${w}x${h}-${tab}.png`), img.toPNG());
       }
     }
+    // a real desktop shot: the window buttons are drawn by Windows, so capturePage doesn't show them
+    win.setContentSize(980, 600);
+    win.setPosition(0, 0);
+    await wait(800);
+    try {
+      const { desktopCapturer, screen } = require("electron");
+      const d = screen.getPrimaryDisplay();
+      const [src] = await desktopCapturer.getSources({ types: ["screen"],
+        thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
+      if (src) fs.writeFileSync(path.join(out, "desktop-980x600.png"), src.thumbnail.toPNG());
+    } catch (e) { console.log("[smoke] desktop shot failed", e.message); }
     win.setContentSize(1280, 680);
 
     // ---- Claude Code

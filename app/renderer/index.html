@@ -69,7 +69,7 @@
           <form id="quick-form" class="quick">
             <span class="prompt-sym" aria-hidden="true">❯</span>
             <textarea id="quick-prompt" rows="3" placeholder="e.g. Add a Loop checkbox to BP_Jukebox so music can repeat"></textarea>
-            <div class="quick-row"><span class="muted small">↵ start · ⇧↵ newline</span><button class="btn primary" type="submit">start task</button></div>
+            <div class="quick-row"><span class="muted small" id="quick-keys">↵ start · ⇧↵ newline</span><button class="btn primary" type="submit">start task</button></div>
           </form>
           <ol class="steps">
             <li id="step-claude"><span class="step-dot"></span><div><b>Claude Code plugin</b><span class="muted">Connects Claude Code to this app.</span></div><button class="btn ghost small" data-act="setup">Set up</button></li>
@@ -121,7 +121,7 @@
       <label class="field"><span>name <em class="muted">(optional)</em></span>
         <input id="new-title" type="text" placeholder="Short name for the sidebar"></label>
       <div class="dialog-actions">
-        <span class="muted small">⌘↵ start · esc cancel</span>
+        <span class="muted small" id="dlg-keys">⌘↵ start · esc cancel</span>
         <button type="button" class="btn ghost" id="new-cancel">cancel</button>
         <button type="submit" class="btn primary" value="ok">start task</button>
       </div>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shifted Assistant Downloads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Coral+Pixels&family=Micro+5&family=Pixelify+Sans:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday team tool, a little game-like
+   IDEA the game's own launcher / patch-notes screen
+   PICTURE the SHIFTED logo over a checker floor with the download for this computer picked out
+   COLOUR night #0e1014 ground in both themes, orange #f59a45 accent, yellow approval, green done
+   TYPE Coral Pixels logo, Micro 5 headings, Pixelify Sans text, JetBrains Mono for hashes
+   LAYOUT logo band across the top, platform picker under it; then versions, install steps, checksums */
+:root{color-scheme:dark;--bg:#0e1014;--bg2:#14171d;--bg3:#1b1f27;--ink:#e9ecf2;--mut:#9aa1b2;--acc:#f59a45;--deep:#b8611f;--edge:#ffc48a;--yel:#ffd23f;--grn:#5fe39a;--blue:#9fb8e8;--shade:#05060a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Micro 5","Pixelify Sans",monospace;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(34px,5vw,46px);color:var(--acc);margin-bottom:14px}
+h3{font-size:30px}
+p{margin:.4em 0}
+a{color:var(--edge)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}
+.px{box-shadow:0 -2px 0 0 var(--c,#2a303c),0 2px 0 0 var(--c,#2a303c),-2px 0 0 0 var(--c,#2a303c),2px 0 0 0 var(--c,#2a303c),6px 6px 0 2px var(--shade)}
+.hero{background:linear-gradient(transparent 55%,var(--bg)),repeating-conic-gradient(#151922 0 25%,#11141a 0 50%) 0 0/32px 32px}
+.logo{font-family:"Coral Pixels","Micro 5",monospace;font-size:clamp(64px,13vw,132px);line-height:1;color:var(--acc);text-shadow:6px 6px 0 var(--shade);letter-spacing:.02em}
+.sub{font-family:"Micro 5",monospace;font-size:clamp(26px,3.4vw,34px);color:var(--blue);margin-top:6px}
+.lead{max-width:62ch;color:var(--mut);margin-top:10px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px;margin-top:30px}
+.plat{background:var(--bg2);padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px}
+.plat.me{--c:var(--acc);background:#1d1a17}
+.plat .tag{align-self:flex-start;font-size:13px;color:#1a1206;background:var(--acc);padding:1px 8px}
+.plat .tag.hide{visibility:hidden}
+.plat .file{color:var(--mut);font-size:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font:600 17px "Pixelify Sans",sans-serif;color:#1a1206;background:var(--acc);text-decoration:none;border:0;cursor:pointer;--c:var(--deep)}
+.btn:hover{background:var(--edge)}
+.btn:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+.btn.off{background:var(--bg3);color:var(--mut);cursor:default;--c:#2a303c}
+.note{font-size:14px;color:var(--mut)}
+.need{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;margin-top:26px}
+.need div{border-left:4px solid var(--grn);padding-left:12px}
+.vers{display:grid;gap:26px}
+.ver{background:var(--bg2);padding:20px;display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:20px}
+.ver.cur{--c:var(--acc)}
+.ver .num{font-family:"Micro 5",monospace;font-size:58px;line-height:.9;color:var(--acc)}
+.ver .when{color:var(--mut);font-size:15px}
+.ver ul{margin:0;padding-left:20px}
+.ver li{margin:3px 0}
+.chip{display:inline-block;font-size:13px;padding:1px 8px;margin-top:8px;color:#06120b;background:var(--grn)}
+.chip.old{background:var(--bg3);color:var(--mut)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px}
+.steps ol{margin:8px 0 0;padding-left:22px}
+.steps li{margin:6px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tabs button{min-height:44px;padding:0 16px;font:17px "Pixelify Sans",sans-serif;color:var(--ink);background:var(--bg3);border:0;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--acc);color:#1a1206}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;color:var(--mut);font-weight:400;padding:8px 10px;border-bottom:2px solid #2a303c}
+td{padding:9px 10px;border-bottom:1px solid #222733;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.copy{min-height:32px;padding:0 10px;font:14px "Pixelify Sans",sans-serif;color:var(--ink);background:var(--bg3);border:0;cursor:pointer;margin-left:6px}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:700px){.ver{grid-template-columns:1fr}.ver .num{font-size:48px}}
+@media(prefers-reduced-motion:no-preference){.plat.me{animation:pop .5s steps(4) both}@keyframes pop{from{transform:translateY(8px)}to{transform:none}}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <div class="logo" aria-label="Shifted">SHIFTED</div>
+    <div class="sub">assistant · downloads</div>
+    <p class="lead">The companion app that lets Claude Code read and edit our Unreal Blueprints, with a teammate approving every change. Pick the installer for your computer.</p>
+    <div class="pick" id="pick"></div>
+    <div class="need">
+      <div><b>You also need Claude Code</b>, signed in with your own account. Install it from <a href="https://claude.com/claude-code">claude.com/claude-code</a>.</div>
+      <div><b>Not code-signed yet</b>, so Windows and macOS warn the first time you open it. The install steps below show how to get past the warning.</div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Install</h2>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" id="tab-win" aria-selected="true" data-os="win">Windows</button>
+      <button role="tab" id="tab-mac" aria-selected="false" data-os="mac">Mac</button>
+    </div>
+    <div class="steps">
+      <div id="steps-os"></div>
+      <div>
+        <h3>First run (everyone)</h3>
+        <ol>
+          <li>Click <b>setup</b> at the bottom right. It installs the Claude Code plugin.</li>
+          <li>Click <b>unreal</b> in the bottom bar and pick <code>Shifted.uproject</code> the first time. Unreal opens with the assistant connected.</li>
+          <li>Click <b>new task</b>, say what you want, and approve each change in the Review panel.</li>
+          <li>Paste, drop or snip screenshots straight into a task. Claude sees them.</li>
+        </ol>
+        <p class="note">After a restart or shutdown the app reopens at login, brings Unreal back if it was open, and resumes your tasks. Turn that off with <b>restore: on</b> in the bottom bar.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:var(--bg2)">
+  <div class="wrap">
+    <h2>Versions</h2>
+    <div class="vers" id="vers"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Checksums</h2>
+    <p class="note">To check a download wasn't damaged, compare its SHA-256 with this table. Mac: <code>shasum -a 256 &lt;file&gt;</code> · Windows PowerShell: <code>Get-FileHash &lt;file&gt;</code></p>
+    <div class="scroll"><table>
+      <thead><tr><th>File</th><th>Version</th><th>For</th><th style="text-align:right">Size</th><th>SHA-256</th></tr></thead>
+      <tbody id="sums"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Built for the Shifted team. The installers live on our shared drive, not in Perforce, so the game stream stays light.</div></footer>
+
+<script>
+{
+// Installers live on GitHub Releases.
+const GH = "https://github.com/Weird03/shifted-assistant/releases";
+const fileUrl = (v, f) => `${GH}/download/v${v}/${f}`;
+
+const PLATS = [
+  { os: "win", name: "Windows", for: "Windows 10/11, 64-bit", files: v => [`Shifted-Assistant-Setup-${v}.exe`, `Shifted-Assistant-${v}-portable.exe`], note: "Setup installs it; the portable .exe runs without installing." },
+  { os: "mac-arm", name: "Mac · Apple chip", for: "M1, M2, M3, M4 Macs", files: v => [`Shifted-Assistant-${v}-mac-apple-chip.dmg`] },
+  { os: "mac-intel", name: "Mac · Intel", for: "Intel Macs", files: v => [`Shifted-Assistant-${v}-mac-intel.dmg`] },
+];
+
+const VERSIONS = [
+  { v: "0.3.0", date: "Dec 2, 2026", current: true, notes: [
+    "Restores everything after a restart or full shutdown: reopens at login, resumes running tasks with their terminal history, reopens Unreal if it was open, and puts back the window, selected task and Activity feed.",
+    "↺ button brings back any earlier Claude Code conversation in the project as a task. Outside terminal sessions can be opened as tasks too.",
+    "Screenshots: paste, drag in, or snip (⌘⇧S / Ctrl+Shift+S) an image into a task and Claude gets it as an attachment.",
+    "Layout check on every edit: Claude gets a picture of the graph with overlaps, hidden wires, backward flow and other problems marked, and fixes them before saying it's done. The Changes panel shows the same picture.",
+    "New read-only tools for Claude: unreal_layout_check and unreal_api_help (real UE 5.8 Python signatures)."] },
+  { v: "0.2.0", date: "Dec 2, 2026", notes: [
+    "Task-based app: a sidebar of tasks, each running its own real Claude Code terminal, with Review, Plan, Changes and Activity panels.",
+    "Pixel look to match the game, with a switch to a regular font.",
+    "Claude's summaries show formatting (bold, tables, lists, code).",
+    "Fixed: Unreal closed about 20 seconds after opening from the app."] },
+  { v: "0.1", date: "Dec 2, 2026", notes: ["First prototype: approval cards and change history. Never released as an installer."], noFiles: true },
+];
+
+const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.0.exe","0.3.0","Windows",106324381,"5727141f2c61a69641ba99dc13d9341ad98be0b9d565fbc5bdbdfc994d1aac11"],
+  ["Shifted-Assistant-0.3.0-portable.exe","0.3.0","Windows (portable)",96121226,"4c38537c632caa05144da866ab5eacab1c4873f683f096d91d661429b2f1ff8d"],
+  ["Shifted-Assistant-0.3.0-mac-apple-chip.dmg","0.3.0","Mac · Apple chip",113829943,"d48debd166adc087e6a8e5f0c3ff0df5035515fb3d44fbabbc7e71653d22d42c"],
+  ["Shifted-Assistant-0.3.0-mac-intel.dmg","0.3.0","Mac · Intel",122121260,"236e53aa46c5e8d45cdf3e96f7d1442e3315453fab8585dd3abbd59ae74e795a"],
+  ["Shifted-Assistant-Setup-0.2.0.exe","0.2.0","Windows",106310931,"bce1babaaf840e5e7ef002e090a8d0423ca6ee6d00c2e00134f36a0f80e8ee10"],
+  ["Shifted-Assistant-0.2.0-portable.exe","0.2.0","Windows (portable)",96107139,"e15d5ac146b15448bc5582cfcea24fbc3af8befc3569aca1afe177030e4b03fe"],
+  ["Shifted-Assistant-0.2.0-mac-apple-chip.dmg","0.2.0","Mac · Apple chip",113803728,"d2bb56cb95c3f7cd08ec346a5fc6dee74d4d32a6c521d587cc867cb842009a39"],
+  ["Shifted-Assistant-0.2.0-mac-intel.dmg","0.2.0","Mac · Intel",122105646,"3eb78c4dd2e503a61221a241ea3ba24638eae6374f6848fc353f9d6a60ed3f6b"],
+];
+
+const STEPS = {
+  win: `<h3>Windows</h3><ol>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.0.exe</b> and open it.</li>
+    <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li>It installs and opens. Find it later in the Start menu.</li>
+    <li>Updating: run the new Setup over the old one. Your tasks and history are kept.</li></ol>
+    <p class="note">The Windows build hasn't been tested on a PC yet, so tell us if anything looks off.</p>`,
+  mac: `<h3>Mac</h3><ol>
+    <li>Download the <b>.dmg</b> for your chip (Apple menu → About This Mac shows it) and open it.</li>
+    <li>Drag <b>Shifted Assistant</b> into Applications.</li>
+    <li>The first time, <b>right-click</b> the app in Applications and choose <b>Open</b>, then Open again.</li>
+    <li>If it says the app is “damaged”, run this in Terminal, then open it again:<br><code>xattr -dr com.apple.quarantine "/Applications/Shifted Assistant.app"</code><button class="copy" data-copy='xattr -dr com.apple.quarantine "/Applications/Shifted Assistant.app"'>copy</button></li>
+    <li>macOS asks for Screen Recording permission the first time you snip a screenshot. Allow it in System Settings → Privacy &amp; Security.</li></ol>`,
+};
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mb = n => (n / 1048576).toFixed(0) + " MB";
+const sizeOf = f => (SUMS.find(r => r[0] === f) || [])[3];
+
+const ua = navigator.userAgent;
+const mine = /Windows/i.test(ua) ? "win" : /Mac/i.test(ua) ? "mac-arm" : null;
+const cur = VERSIONS[0].v;
+
+function linkBtn(url, label) {
+  return `<a class="btn px" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+}
+
+document.getElementById("pick").innerHTML = PLATS.map(p => {
+  const files = p.files(cur);
+  return `<div class="plat px ${p.os === mine ? "me" : ""}">
+    <span class="tag ${p.os === mine ? "" : "hide"}">this computer${p.os === "mac-arm" ? " (if Apple chip)" : ""}</span>
+    <h3>${esc(p.name)}</h3>
+    <div class="note">${esc(p.for)}</div>
+    <div class="file">${files.map((f, i) => i ? `<a href="${esc(fileUrl(cur, f))}" target="_blank" rel="noopener">${esc(f)}</a> · ${mb(sizeOf(f))}` : `${esc(f)} · ${mb(sizeOf(f))}`).join("<br>")}</div>
+    ${p.note ? `<div class="note">${esc(p.note)}</div>` : ""}
+    <div style="margin-top:auto;padding-top:6px">${linkBtn(fileUrl(cur, files[0]), "Download v" + cur)}</div>
+  </div>`;
+}).join("");
+
+document.getElementById("vers").innerHTML = VERSIONS.map(x => `
+  <article class="ver px ${x.current ? "cur" : ""}">
+    <div>
+      <div class="num">v${esc(x.v)}</div>
+      <div class="when">${esc(x.date)}</div>
+      <span class="chip ${x.current ? "" : "old"}">${x.current ? "latest" : x.noFiles ? "no installer" : "older"}</span>
+      ${x.noFiles ? "" : `<div style="margin-top:12px">${linkBtn(`${GH}/tag/v${x.v}`, "All v" + x.v + " files")}</div>`}
+    </div>
+    <ul>${x.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
+  </article>`).join("");
+
+document.getElementById("sums").innerHTML = SUMS.map(r => `<tr>
+  <td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${mb(r[3])}</td>
+  <td><code>${esc(r[4])}</code><button class="copy" data-copy="${esc(r[4])}">copy</button></td></tr>`).join("");
+
+function showOS(os) {
+  document.getElementById("steps-os").innerHTML = STEPS[os];
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.os === os));
+}
+for (const b of document.querySelectorAll("#tabs button")) b.addEventListener("click", () => showOS(b.dataset.os));
+showOS(mine && mine.startsWith("mac") ? "mac" : "win");
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "copied"; }
+  catch { b.textContent = "select to copy"; }
+  setTimeout(() => (b.textContent = "copy"), 1400);
+});
+}
+</script>
+</body>
+</html>

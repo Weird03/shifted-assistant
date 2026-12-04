@@ -6,7 +6,7 @@ const path = require("path");
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates, tasks, callTool }) {
+module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates, tasks, callTool, writeChangeNote }) {
   const out = process.env.SHIFTED_SMOKE;
   fs.mkdirSync(out, { recursive: true });
   const report = { platform: process.platform, scale: null, checks: [] };
@@ -56,6 +56,30 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
     report.ok = false; save(); app.exit(1); return;
   }
 
+  // Real-Unreal check (run by hand with the editor open): SHIFTED_SMOKE_REAL_UNREAL=1. Works on a throwaway
+  // Blueprint that is created in memory, never saved, and deleted at the end.
+  if (process.env.SHIFTED_SMOKE_REAL_UNREAL) {
+    const A = "/Game/Developers/__ShiftedSmoke/BP_SmokeMarks";
+    const text = (r) => (typeof r === "string" ? r : ((r && r.__content) || [])[0]?.text || JSON.stringify(r));
+    try {
+      await callTool("unreal_edit", { title: "[smoke] create throwaway", asset_paths: [], changes: [], code:
+        `import unreal\nf = unreal.BlueprintFactory(); f.set_editor_property("parent_class", unreal.Actor)\n` +
+        `unreal.AssetToolsHelpers.get_asset_tools().create_asset("BP_SmokeMarks", "/Game/Developers/__ShiftedSmoke", unreal.Blueprint, f)\n` }, "smoke", {});
+      const r = await callTool("unreal_edit", { title: "Wait then branch", why: "smoke", asset_paths: [A], changes: ["+ Delay", "+ Branch"], code:
+        `import unreal\nbp = unreal.load_asset("${A}")\ned = unreal.BlueprintGraphEditor.get_graph_editor_by_name(bp, "EventGraph")\n` +
+        `d = ed.add_call_function_node("/Script/Engine.KismetSystemLibrary:Delay"); unreal.BlueprintEditorLibrary.set_node_pos(d, unreal.IntPoint(400, 300))\n` +
+        `b = ed.add_branch_node(); unreal.BlueprintEditorLibrary.set_node_pos(b, unreal.IntPoint(700, 300))\n` }, "smoke", {});
+      check("real Unreal: edit applied and new nodes marked", text(r).startsWith("Applied") && /Marked 2 new node/.test(text(r)), text(r).split("\n").filter((l) => /^(Applied|Marked|EDIT|NO CHANGE)/.test(l)).join(" | "));
+      const v = await callTool("unreal_edit", { title: "[smoke] read marks", asset_paths: [], changes: [], code:
+        `import unreal\nbp = unreal.load_asset("${A}")\ned = unreal.BlueprintGraphEditor.get_graph_editor_by_name(bp, "EventGraph")\n` +
+        `for c in ed.list_comment_nodes(): print("BOX", unreal.BlueprintEditorLibrary.get_comment_text(c), c.get_editor_property("comment_color"))\n` }, "smoke", {});
+      check("real Unreal: the box is orange and labelled", /BOX Claude: Wait then branch .*r: 1\.0+, g: 0\.42/.test(text(v)), text(v).split("\n").filter((l) => l.startsWith("BOX")).join(" | "));
+    } catch (e) { check("real Unreal flow", false, e.stack); }
+    try { await callTool("unreal_edit", { title: "[smoke] delete throwaway", asset_paths: [], changes: [], code: `import unreal\nunreal.EditorAssetLibrary.delete_asset("${A}")\n` }, "smoke", {}); } catch {}
+    report.ok = report.checks.every((c) => c.ok); save(); console.log(`[smoke] ${report.ok ? "ALL PASSED" : "FAILURES"} — ${out}`);
+    getWin().destroy(); await wait(500); app.exit(report.ok ? 0 : 1); return;
+  }
+
   try {
     const win = getWin();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once("did-finish-load", r) : r()));
@@ -72,6 +96,8 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
       const logFile = path.join(logDir, "Shifted.log");
       fs.writeFileSync(logFile, "[2026.01.01-00.00.00:000][  0]LogInit: Display: fake editor\n");
       let snap = "Event BeginPlay\n  -> Print String";
+      const nodes = { K2Node_Event_0: [0, 0] };
+      let marksAsked = 0;
       const fake = net.createServer((sock) => {
         let buf = "";
         sock.on("data", (d) => {
@@ -81,11 +107,14 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
           const fn = (code.match(/sa_tools\.emit\(sa_tools\.(\w+)\(/) || [])[1];
           if (fn === "snapshot") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": snap }));
           if (fn === "compile_blueprints") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": [] }));
+          if (fn === "layout_positions") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": { EventGraph: { ...nodes } } }));
+          if (fn === "mark_nodes") { marksAsked++; return reply(true, "@@SA@@" + JSON.stringify({ EventGraph: "EdGraphNode_Comment_" + marksAsked })); }
+          if (fn === "layout_report") return reply(true, "@@SA@@{}");
           if (fn) return reply(true, "@@SA@@{}");
           if (code.includes("RAISE")) { snap += "\n  + Delay"; return reply(false, "Traceback (most recent call last):\nTypeError: set_node_pos() takes at most 2 arguments (3 given)"); }
           if (code.includes("NOOP")) { fs.appendFileSync(logFile, "[2026.01.01-00.00.01:000][  1]LogBlueprint: Error: Node 'K2Node_VariableSet_0' can't be removed\n"); return reply(true, "remove_nodes -> None"); }
           if (code.includes("LOGERR")) { snap += "\n  + Branch"; fs.appendFileSync(logFile, "[2026.01.01-00.00.02:000][  2]LogPython: Error: pin 'Condition' not found\n"); return reply(true, "added"); }
-          snap += "\n  + Set IsOpen"; return reply(true, "done");
+          snap += "\n  + Set IsOpen"; nodes.K2Node_VariableSet_7 = [300, 0]; return reply(true, "done");
         });
       });
       await new Promise((r, j) => fake.once("error", j).listen(47700, "127.0.0.1", r)).catch((e) => check("fake Unreal starts", false, String(e)));
@@ -105,6 +134,21 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
           check(`edit verdict: ${marker}`, text.startsWith(head) && !!r.__isError === isError,
             JSON.stringify({ first: text.split("\n")[0].slice(0, 120), isError: !!r.__isError }));
         } catch (e) { check(`edit verdict: ${marker}`, false, e.stack); }
+      }
+      // orange marks: the FINE edit added one node, and the app must have asked Unreal to box it
+      const fine = (await getWin().webContents.executeJavaScript(`S.history.filter((e) => e.title === "[smoke] FINE").map((e) => e.marked)`, true))[0];
+      check("new nodes get an orange Claude box", fine && fine.count === 1 && marksAsked >= 1, JSON.stringify({ fine, marksAsked }));
+      // mandatory change note on save (written without Perforce here)
+      if (writeChangeNote) {
+        try {
+          const proj = path.join(out, "fake project");
+          const note = await writeChangeNote(["/Game/Smoke/BP_Test"], proj, "smoke", {}, { p4: false });
+          const text = note ? fs.readFileSync(note.file, "utf8") : "";
+          check("save writes a ClaudeChanges note", note && /ClaudeChanges\/.+\.md$/.test(note.rel) && text.includes("## [smoke] FINE") && text.includes("+ Set IsOpen") && text.includes("orange"),
+            note ? note.rel : "no note");
+          const again = await writeChangeNote(["/Game/Smoke/BP_Test"], proj, "smoke", {}, { p4: false });
+          check("edits aren't written to a second note", again === null, again ? again.rel : "");
+        } catch (e) { check("save writes a ClaudeChanges note", false, e.stack); }
       }
       const statuses = (await getWin().webContents.executeJavaScript(`S.history.filter((e) => String(e.title).startsWith("[smoke]")).map((e) => e.status)`, true));
       check("changes panel shows each verdict", cases.every(([, , , st]) => statuses.includes(st)), JSON.stringify(statuses));

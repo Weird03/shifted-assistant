@@ -340,6 +340,25 @@ async function layoutAfterEdit(entry, assets, before) {
   return { text: text.join("\n\n"), images, total, moved: Object.keys(focus).length > 0 };
 }
 
+async function markAdded(assets, posBefore, title) {
+  const now = await ue("layout_positions", { asset_paths: assets }).catch(() => ({}));
+  let count = 0;
+  const byAsset = {};
+  for (const [asset, graphs] of Object.entries(now)) {
+    const marks = {};
+    for (const [g, nodes] of Object.entries(graphs)) {
+      const prev = ((posBefore || {})[asset] || {})[g] || {};
+      const added = Object.keys(nodes).filter((n) => !(n in prev));
+      if (added.length) marks[g] = { names: added, text: title || "added" };
+    }
+    if (!Object.keys(marks).length) continue;
+    const r = await ue("mark_nodes", { asset_path: asset, marks });
+    byAsset[asset] = r;
+    for (const g of Object.keys(marks)) if (!String(r[g] || "").startsWith("error") && r[g] !== "no nodes to mark") count += marks[g].names.length;
+  }
+  return { count, assets: byAsset };
+}
+
 // Unreal often fails quietly: an API call logs an error and returns None instead of raising.
 // So edits also read what Unreal wrote to its log while the code ran.
 function logMark() {
@@ -379,6 +398,9 @@ async function doEdit(args, approvedBy, ctx = {}) {
     const compile = await ue("compile_blueprints", { asset_paths: assets });
     const after = await ue("snapshot", { asset_paths: assets });
     const logLines = logProblemsSince(mark);
+    // Mandatory "Claude added this" marks: every node this edit added gets an orange "Claude: <title>" box.
+    const marked = await markAdded(assets, posBefore, args.title).catch((e) => ({ error: String(e.message || e) }));
+    entry.marked = marked;
     const diffs = {};
     for (const a of assets) diffs[a] = lineDiff(before[a] || "", after[a] || "");
     const logicChanged = Object.values(diffs).some((l) => l.some((d) => d.t !== " "));
@@ -417,6 +439,7 @@ async function doEdit(args, approvedBy, ctx = {}) {
       "\n\nCompile errors:\n" + (errs || "none") +
       (logLines.length ? "\n\nUnreal log (errors/warnings while this ran):\n" + logLines.join("\n") : "") +
       "\n\nLogic diff (- before / + after):\n" + (diffText.trim() || "(no visible change in the Blueprint logic)") +
+      (marked && marked.count ? `\n\nMarked ${marked.count} new node(s) with an orange "Claude: ${args.title}" box (the app does this on every edit; don't remove these boxes).` : "") +
       (layout && layout.text ? "\n\nLAYOUT CHECK (nodes this edit added or moved):\n" + layout.text : "") +
       (isError ? "\n\n" + verdict.split(":")[0] + "." : "");
     return { __content: [{ type: "text", text }, ...((layout && layout.images) || [])], __isError: isError };
@@ -439,10 +462,72 @@ async function doSave(args, approvedBy, ctx = {}) {
     addHistory({ kind: "save", title: "Save blocked", assets, approvedBy, status: "failed", session: ctx.session, taskId: ctx.taskId, output: JSON.stringify(blocked, null, 1) });
     return "Not saved. Perforce checkout failed:\n" + blocked.map((b) => `${b.file}: ${b.why}`).join("\n");
   }
+  // Mandatory change note: no note, no save.
+  let note;
+  try { note = await writeChangeNote(assets, proj, approvedBy, ctx); }
+  catch (e) {
+    addHistory({ kind: "save", title: "Save blocked: couldn't write the change note", assets, approvedBy, status: "failed", session: ctx.session, taskId: ctx.taskId, output: String(e.message || e) });
+    return "Not saved. The app couldn't write the ClaudeChanges note that has to go with every save: " + (e.message || e);
+  }
   const saved = await ue("save", { asset_paths: assets });
   addHistory({ kind: "save", title: "Saved " + assets.length + " asset(s)", note: args.note, assets, approvedBy, status: "done", session: ctx.session, taskId: ctx.taskId,
-    output: JSON.stringify({ checkout, saved }, null, 1) });
-  return { checkout, saved, reminder: "Saved and checked out, not submitted. The user submits in P4V." };
+    output: JSON.stringify({ checkout, saved, changeNote: note }, null, 1) });
+  return { checkout, saved, changeNote: note && note.file,
+    reminder: "Saved and checked out, not submitted. " + (note ? `The change note ${note.rel} is in the same changelist. ` : "") + "The user submits in P4V." };
+}
+
+// Every save of assets Claude edited writes ClaudeChanges/<date>_<user>_<title>.md at the project root
+// (what changed, why, who approved, which task) and adds it to Perforce next to the assets. One file
+// per save, so teammates never conflict on it. Edits already written to an earlier note are skipped.
+async function writeChangeNote(assets, proj, approvedBy, ctx, opts = {}) {
+  const set = new Set(assets);
+  const edits = history.filter((e) => e.kind === "edit" && !e.changeNote && e.status !== "denied" && e.status !== "running" &&
+    (e.assets || []).some((a) => set.has(a)) &&
+    (e.status !== "no change" || (e.marked && e.marked.count)));
+  if (!edits.length) return null;
+  if (!proj) throw new Error("the project folder isn't known");
+  const user = os.userInfo().username;
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const slug = String(edits[edits.length - 1].title || "change").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "change";
+  const dir = path.join(proj, "ClaudeChanges");
+  const file = path.join(dir, `${stamp}_${user.replace(/[^A-Za-z0-9._-]/g, "")}_${slug}.md`);
+  const taskTitle = (id) => { const t = id && tasks && tasks.get(id); return t ? t.title : null; };
+  const L = [];
+  L.push(`# Claude changes, ${now.toLocaleString()}`, "");
+  L.push(`- Saved on: ${os.hostname()} by ${user}`);
+  L.push(`- Approved by: ${[...new Set([approvedBy, ...edits.map((e) => e.approvedBy)].filter(Boolean))].join(", ") || "-"}`);
+  const tts = [...new Set(edits.map((e) => taskTitle(e.taskId)).filter(Boolean))];
+  if (tts.length) L.push(`- Task: ${tts.join("; ")}`);
+  L.push(`- Assets: ${assets.join(", ")}`);
+  L.push(`- Nodes Claude added are wrapped in orange "Claude: ..." comment boxes until someone clears them.`, "");
+  for (const e of edits) {
+    L.push(`## ${e.title || "Edit"}${e.status === "applied" ? "" : ` (${e.status})`}`, "");
+    if (e.why) L.push(e.why, "");
+    if ((e.changes || []).length) L.push(...e.changes.map((c) => "    " + c), "");
+    for (const [a, lines] of Object.entries(e.diffs || {})) {
+      const changed = lines.filter((d) => d.t !== " ");
+      if (!changed.length) continue;
+      L.push(`Logic diff, ${a}:`, "```diff", ...changed.slice(0, 80).map((d) => `${d.t === "-" ? "-" : "+"} ${d.s}`), ...(changed.length > 80 ? [`… ${changed.length - 80} more lines`] : []), "```", "");
+    }
+    if (e.marked && e.marked.count) L.push(`Marked ${e.marked.count} new node(s) with "Claude: ${e.title}".`, "");
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, L.join("\n"));
+  const rel = path.relative(proj, file).replace(/\\/g, "/");
+  let p4add = null;
+  if (opts.p4 !== false && findP4()) {
+    const r = await p4(["add", "-t", "text", file], proj);
+    if (!r.ok || !/opened for add|currently opened for add|already opened/i.test(r.out + r.err)) {
+      try { fs.unlinkSync(file); } catch {}
+      throw new Error("Perforce wouldn't add " + rel + ": " + (r.out || r.err).slice(0, 300));
+    }
+    p4add = (r.out || r.err).trim();
+  }
+  for (const e of edits) e.changeNote = rel;
+  saveHistory();
+  return { file, rel, edits: edits.length, p4: p4add };
 }
 
 function addHistory(e) {
@@ -1040,6 +1125,15 @@ ipcMain.handle("discard", async (_e, assets) => {
   try { return { ok: true, r: await callTool("unreal_discard", { asset_paths: assets }, os.userInfo().username) }; }
   catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
+// A teammate clicked "Clear Claude marks": remove the orange "Claude:" boxes (nodes stay). Unsaved until saved.
+ipcMain.handle("clear-marks", async (_e, assets) => {
+  try {
+    const r = await ue("clear_marks", { asset_paths: assets || [] });
+    const n = Object.values(r).filter((v) => typeof v === "number").reduce((a, b) => a + b, 0);
+    addHistory({ kind: "clear marks", title: `Cleared ${n} orange Claude box(es)`, assets, approvedBy: os.userInfo().username, status: "done", output: JSON.stringify(r, null, 1) });
+    return { ok: true, removed: n, r };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
 ipcMain.handle("changelist-text", () => {
   const since = Date.now() - 24 * 3600 * 1000;
   const edits = history.filter((h) => h.kind === "edit" && h.status === "applied" && h.time > since);
@@ -1102,7 +1196,7 @@ else {
     startServer();
     createWindow();
     if (process.env.SHIFTED_SMOKE)
-      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates, tasks, callTool });
+      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates, tasks, callTool, writeChangeNote });
     else { syncPlugin().finally(() => setPluginEnabled(true)).catch(() => {}); updates.start(); }
     pollUnreal();
     setInterval(async () => { await pollUnreal(); trackUnrealOpen(); }, 5000);

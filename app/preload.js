@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("sa", {
   pickProject: () => ipcRenderer.invoke("pick-project"),
   installPlugin: () => ipcRenderer.invoke("install-plugin"),
   discard: (assets) => ipcRenderer.invoke("discard", assets),
+  clearMarks: (assets) => ipcRenderer.invoke("clear-marks", assets),
   changelistText: () => ipcRenderer.invoke("changelist-text"),
   openPath: (p) => ipcRenderer.invoke("open-path", p),
   openExternal: (url) => ipcRenderer.invoke("open-external", url),

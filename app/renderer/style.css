@@ -607,3 +607,4 @@ dialog.dialog { margin: auto; }
 .panel-grip:hover, body.resizing .panel-grip { background: var(--accent); opacity: .55; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 body.resizing iframe, body.resizing .xterm { pointer-events: none; }
+.mark-line { color: #ff8a3d; }

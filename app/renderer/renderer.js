@@ -349,6 +349,8 @@ function historyNode(e) {
         e.diffs ? Object.entries(e.diffs).filter(([, l]) => l.some((d) => d.t !== " ")).map(([asset, lines]) =>
           [h("h5", {}, "Logic before → after · " + asset.split("/").pop()), diffNode(lines)]) : null,
         e.layout ? layoutNode(e.layout) : null,
+        e.marked && e.marked.count ? h("p", { class: "why mark-line" }, `Marked ${e.marked.count} new node(s) with an orange "Claude: ${e.title}" box`) : null,
+        e.changeNote ? h("p", { class: "why" }, "In change note: " + e.changeNote) : null,
         e.note ? h("p", { class: "why" }, "Note: " + e.note) : null,
         (e.log || []).length ? h("details", {}, h("summary", {}, "Unreal log while it ran"), h("pre", { class: "code" }, e.log.join("\n"))) : null,
         e.code ? h("details", {}, h("summary", {}, "Code that ran"), h("pre", { class: "code" }, e.code)) : null,
@@ -389,7 +391,16 @@ function renderChanges() {
     copy.textContent = "Copied ✓";
     setTimeout(() => (copy.textContent = "Copy changelist text"), 1400);
   };
-  box.replaceChildren(h("div", { class: "panel-actions" }, copy), ...items.map(historyNode));
+  // assets that still have orange "Claude:" boxes from this task's edits
+  const markedAssets = [...new Set(items.filter((e) => e.kind === "edit" && e.marked && e.marked.count).flatMap((e) => Object.keys(e.marked.assets || {})))];
+  const clear = markedAssets.length ? h("button", { class: "btn small", title: "Remove the orange \"Claude: ...\" comment boxes from " + markedAssets.map((a) => a.split("/").pop()).join(", ") + ". The nodes stay." }, "Clear Claude marks") : null;
+  if (clear) clear.onclick = async () => {
+    if (!confirm(`Remove the orange "Claude: ..." boxes from ${markedAssets.map((a) => a.split("/").pop()).join(", ")}?\n\nThe nodes stay. Save the Blueprints afterwards (in Unreal, or ask Claude) to keep this.`)) return;
+    const r = await window.sa.clearMarks(markedAssets);
+    if (r.ok) toast(`Removed ${r.removed} orange Claude box(es). Save the Blueprints to keep this.`);
+    else showModal("Couldn't clear the marks", r.error);
+  };
+  box.replaceChildren(h("div", { class: "panel-actions" }, copy, clear), ...items.map(historyNode));
 }
 
 

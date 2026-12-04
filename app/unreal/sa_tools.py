@@ -293,3 +293,53 @@ def layout_positions(asset_paths):
 
 def layout_report(asset_path, focus=None):
     return _layout().report(asset_path, focus)
+
+
+# ---- "Claude added this" marks: orange comment boxes around the nodes an edit added.
+# They stay until a teammate clears them (app button) or deletes the box in Unreal.
+CLAUDE_MARK = "Claude: "
+ORANGE = unreal.LinearColor(1.0, 0.42, 0.08, 1.0)
+
+
+def mark_nodes(asset_path, marks):
+    """marks = {graph: {"names": [node names], "text": "edit title"}} -> {graph: comment name or error}"""
+    bp = unreal.load_asset(asset_path)
+    out = {}
+    for g, m in marks.items():
+        try:
+            ed = unreal.BlueprintGraphEditor.get_graph_editor_by_name(bp, g)
+            nodes = {n.get_name(): n for n in ed.list_all_nodes()}
+            sel = [nodes[n] for n in m.get("names", []) if n in nodes and isinstance(nodes[n], unreal.K2Node)]
+            if not sel:
+                out[g] = "no nodes to mark"
+                continue
+            c = ed.add_comment_to_nodes(CLAUDE_MARK + str(m.get("text") or "added")[:120], sel, 40)
+            c.set_editor_property("comment_color", ORANGE)
+            out[g] = c.get_name()
+        except Exception as e:
+            out[g] = "error: %s" % e
+    return out
+
+
+def clear_marks(asset_paths):
+    """Remove every orange "Claude:" box from these Blueprints (the nodes stay). -> {asset: boxes removed}"""
+    BEL = unreal.BlueprintEditorLibrary
+    out = {}
+    for a in asset_paths:
+        n = 0
+        try:
+            bp = unreal.load_asset(a)
+            for g in BEL.list_graph_names(bp):
+                try:
+                    ed = unreal.BlueprintGraphEditor.get_graph_editor_by_name(bp, str(g))
+                except Exception:
+                    continue
+                for c in list(ed.list_comment_nodes()):
+                    if str(BEL.get_comment_text(c)).startswith(CLAUDE_MARK):
+                        ed.remove_comment_node(c)
+                        n += 1
+        except Exception as e:
+            out[a] = "error: %s" % e
+            continue
+        out[a] = n
+    return out

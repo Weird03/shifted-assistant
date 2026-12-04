@@ -138,7 +138,11 @@ def tidy(asset_path, graph, origin=None):
     comments = []
     for c in list(ed.list_comment_nodes()):
         members = [m.get_name() for m in BEL.get_nodes_in_comment(c)]
-        comments.append((str(BEL.get_comment_text(c)), members))
+        try:
+            color = c.get_editor_property("comment_color")
+        except Exception:
+            color = None
+        comments.append((str(BEL.get_comment_text(c)), members, color))
     for c in list(ed.list_comment_nodes()):
         ed.remove_comment_node(c)
 
@@ -209,10 +213,12 @@ def tidy(asset_path, graph, origin=None):
     for name, (x, y) in pos.items():
         BEL.set_node_pos(ue[name], unreal.IntPoint(int(round(x / 16.0) * 16), int(round(y / 16.0) * 16)))
 
-    for text, members in comments:
+    for text, members, color in comments:
         ms = [ue[m] for m in members if m in ue]
         if ms:
-            ed.add_comment_to_nodes(text, ms, 40)
+            c = ed.add_comment_to_nodes(text, ms, 40)
+            if c and color is not None:
+                c.set_editor_property("comment_color", color)  # keeps orange "Claude:" boxes orange
     return {"placed": len(pos), "comments": len(comments), "overlaps": overlaps(asset_path, graph)}
 
 
@@ -303,7 +309,7 @@ def geometry(asset_path, graph=None):
             p = n.props
             x, y = int(p.get("NodePosX", 0)), int(p.get("NodePosY", 0))
             if n.cls == "EdGraphNode_Comment":
-                comments.append({"name": name, "text": p.get("NodeComment", ""), "x": x, "y": y,
+                comments.append({"name": name, "text": p.get("NodeComment", ""), "claude": str(p.get("NodeComment", "")).startswith("Claude: "), "x": x, "y": y,
                                  "w": int(p.get("NodeWidth", 400)), "h": int(p.get("NodeHeight", 100))})
                 continue
             if name in ue:

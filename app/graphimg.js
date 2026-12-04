@@ -56,8 +56,10 @@ function svgFor(geo, { problems = [], focus = [], title = "" } = {}) {
   out.push(`<g transform="translate(0,34) scale(${vb.scale}) translate(${-vb.x},${-vb.y})">`);
 
   for (const c of geo.comments) {
-    out.push(`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="rgba(255,255,255,0.05)" stroke="#6b6b6b" stroke-width="1.5" rx="4"/>`);
-    out.push(`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="30" fill="rgba(255,255,255,0.12)" rx="4"/>`);
+    // orange = a "Claude: ..." box (marks nodes Claude added), like in Unreal
+    const fill = c.claude ? "rgba(255,107,20,0.10)" : "rgba(255,255,255,0.05)", head = c.claude ? "rgba(255,107,20,0.45)" : "rgba(255,255,255,0.12)";
+    out.push(`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="${fill}" stroke="${c.claude ? "#ff6b14" : "#6b6b6b"}" stroke-width="1.5" rx="4"/>`);
+    out.push(`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="30" fill="${head}" rx="4"/>`);
     out.push(`<text x="${c.x + 10}" y="${c.y + 21}" fill="#e8e8e8" font-size="16">${esc(String(c.text).slice(0, Math.max(8, c.w / 9)))}</text>`);
   }
   for (const L of geo.links) {

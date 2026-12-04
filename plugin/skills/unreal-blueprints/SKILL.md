@@ -58,6 +58,12 @@ BEL.compile_blueprint(bp)
 - Don't call `unreal.EditorAssetLibrary.save_asset` in `unreal_edit` code. Saving goes through `unreal_save`.
 - The project uses Paper2D/PaperZD (flipbooks, tilemaps) and Enhanced Input (IA_*, IMC_Main).
 
+## Orange "Claude:" boxes and change notes (automatic, mandatory)
+- After every edit, the app wraps each node you added in an orange comment box labelled `Claude: <your edit title>`, so teammates can see what Claude added. You don't add these yourself, and you never delete, rename or recolor a `Claude:` box. Only a teammate clears them, with the app's "Clear Claude marks" button. Your own descriptive comments are still welcome (normal color).
+- Write a clear edit `title`, because it becomes the label on the orange box.
+- Every `unreal_save` also writes a note to `ClaudeChanges/<date>_<user>_<title>.md` at the project root: each edit's title, why, change lines and logic diff, who approved it, and the task. The app adds the note to the same Perforce changelist. If the note can't be written, the save is refused. Mention the note to the user when you save.
+- Removed nodes can't be marked in the graph, so list every removal as a `-` line in `changes`, because that's how teammates find out.
+
 ## When an edit fails (read the first line of every result)
 Every `unreal_edit` result starts with a verdict. Anything but "Applied" comes back as a tool error. Never tell the user an edit worked unless the verdict says "Applied".
 - **EDIT FAILED**: the Python raised an error partway. The changes made before the error are still in the editor. The logic diff shows them. Clean those up (or include them) in your next edit, and check the failing call with `unreal_api_help` before retrying.

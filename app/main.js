@@ -1016,7 +1016,7 @@ else {
     startServer();
     createWindow();
     if (process.env.SHIFTED_SMOKE)
-      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates });
+      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates, tasks });
     else { setPluginEnabled(true).catch(() => {}); updates.start(); }
     pollUnreal();
     setInterval(async () => { await pollUnreal(); trackUnrealOpen(); }, 5000);

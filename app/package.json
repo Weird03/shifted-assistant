@@ -61,7 +61,8 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Shifted-Assistant-Setup-${version}.${ext}"
+      "artifactName": "Shifted-Assistant-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
     },
     "asarUnpack": [
       "node_modules/node-pty/**"

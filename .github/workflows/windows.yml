@@ -70,6 +70,22 @@ jobs:
         shell: pwsh
         run: ./.github/smoke.ps1 -Out "$env:RUNNER_TEMP\smoke-150" -Scale 1.5
 
+      - name: "Diagnosis: old stop behaviour, quit with a task open (may fail)"
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: ./.github/leftover.ps1 -Mode quit -OldKill
+
+      - name: Reinstall after quitting with a task open
+        if: always()
+        shell: pwsh
+        run: ./.github/leftover.ps1 -Mode quit
+
+      - name: Reinstall after the app crashed with a task open
+        if: always()
+        shell: pwsh
+        run: ./.github/leftover.ps1 -Mode crash
+
       - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,6 +94,7 @@ jobs:
           path: |
             ${{ runner.temp }}/smoke-100
             ${{ runner.temp }}/smoke-150
+            ${{ runner.temp }}/leftover-*
 
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4

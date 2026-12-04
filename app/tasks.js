@@ -195,6 +195,16 @@ class Tasks {
   }
 
   // user = the person pressed Stop (don't resume next launch); otherwise the app is quitting (do resume)
+  // On Windows, killing the pty only ends Claude itself; whatever it started can keep the terminal host
+  // (OpenConsole.exe, inside the app's install folder) alive, which then blocks installing an update.
+  // So end the whole process tree.
+  static killTree(proc) {
+    if (process.platform === "win32" && proc && proc.pid && !process.env.SHIFTED_SMOKE_OLD_KILL) {
+      try { require("child_process").execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { windowsHide: true, timeout: 5000, stdio: "ignore" }); } catch {}
+    }
+    try { proc.kill(); } catch {}
+  }
+
   stop(id, { user = true } = {}) {
     const term = this.terms.get(id);
     const t = this.get(id);
@@ -203,7 +213,7 @@ class Tasks {
     this.terms.delete(id);
     this.lastExit[id] = { buffer: term.buffer, total: term.total };
     this.flush(id);
-    try { term.proc.kill(); } catch {}
+    Tasks.killTree(term.proc);
     if (t) this.emit(t);
   }
   stopAll() {

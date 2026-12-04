@@ -6,12 +6,32 @@ const path = require("path");
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates }) {
+module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates, tasks }) {
   const out = process.env.SHIFTED_SMOKE;
   fs.mkdirSync(out, { recursive: true });
   const report = { platform: process.platform, scale: null, checks: [] };
   const check = (name, ok, detail) => { report.checks.push({ name, ok: !!ok, detail }); console.log(`[smoke] ${ok ? "PASS" : "FAIL"} ${name}`, detail || ""); };
   const save = () => fs.writeFileSync(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+
+  // Leftover test (CI): start a real task terminal, then quit normally ("quit") or die ("crash").
+  // The CI script then lists what is still running from the install folder and installs again.
+  if (process.env.SHIFTED_SMOKE_LEFTOVER) {
+    try {
+      settings.projectPath = process.env.SHIFTED_SMOKE_PROJECT;
+      const t = tasks.create({ title: "leftover test", prompt: "" });
+      const r = tasks.start(t.id, { cols: 100, rows: 30 });
+      check("task terminal starts", r && r.ok, JSON.stringify(r));
+      await wait(8000);
+      const term = tasks.terms.get(t.id);
+      report.ptyPid = term && term.proc.pid;
+      check("Claude is running in the task", !!report.ptyPid, String(report.ptyPid));
+    } catch (e) { check("leftover test ran", false, e.stack); }
+    report.ok = report.checks.every((x) => x.ok);
+    save();
+    if (process.env.SHIFTED_SMOKE_LEFTOVER === "crash") process.kill(process.pid, "SIGKILL");
+    else app.quit();
+    return;
+  }
 
   // Update test (CI): this build is older than the latest release. Check, download, install, and let
   // the CI script confirm the new version got installed and started.

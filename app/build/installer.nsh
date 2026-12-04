@@ -13,3 +13,15 @@ Var pid
   !insertmacro IS_POWERSHELL_AVAILABLE
   !insertmacro _CHECK_APP_RUNNING
 !macroend
+
+; 0.2.0 and 0.3.0 were built on a Mac, and their uninstallers fail NSIS's integrity check
+; ("Installer integrity check has failed"). Upgrading runs the old uninstaller first, so over those two
+; versions the upgrade got stuck. Forget their uninstaller; the new files are installed over the old ones.
+!macro customInit
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" DisplayVersion
+  ${if} $0 == "0.2.0"
+  ${orIf} $0 == "0.3.0"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" UninstallString
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}" QuietUninstallString
+  ${endIf}
+!macroend

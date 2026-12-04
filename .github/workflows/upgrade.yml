@@ -1,6 +1,6 @@
 name: Upgrade from older versions
 
-# Installs each older release from GitHub, checks its uninstaller, then installs the newest build over it.
+# Installs each older release from GitHub, checks its uninstaller, then installs a fresh build of this commit over it.
 on:
   workflow_dispatch:
 
@@ -10,21 +10,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ["0.2.0", "0.3.0", "0.3.1", "0.3.3"]
+        from: ["0.2.0", "0.3.0", "0.3.1", "0.3.4"]
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build this commit
+        working-directory: app
+        run: |
+          npm ci
+          npm run dist:win
       - name: Install ${{ matrix.from }}, check its uninstaller, upgrade to the latest release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = "${{ github.repository }}"
-          $latest = (gh release view -R $repo --json tagName --jq .tagName).TrimStart("v")
+          $latest = (Get-Content app/package.json | ConvertFrom-Json).version
           gh release download "v${{ matrix.from }}" -R $repo -p "Shifted-Assistant-Setup-*.exe" -D old
-          gh release download "v$latest" -R $repo -p "Shifted-Assistant-Setup-*.exe" -D new
           $old = (Get-ChildItem old -Filter *.exe)[0].FullName
-          $new = (Get-ChildItem new -Filter *.exe)[0].FullName
+          $new = (Get-ChildItem app/dist -Filter "Shifted-Assistant-Setup-*.exe")[0].FullName
           $p = Start-Process $old -ArgumentList "/S" -PassThru -Wait
           "install ${{ matrix.from }}: exit $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "couldn't install ${{ matrix.from }}" }
           $guid = "38d8d355-dc27-5c75-91b3-38780cbf2c2b"
           $loc = (Get-ItemProperty "HKCU:\Software\$guid" -ErrorAction SilentlyContinue).InstallLocation
           "install folder: $loc"

@@ -335,7 +335,7 @@ function historyNode(e) {
   const status = e.status || "done";
   return h("div", { class: "h-item" },
     h("div", { class: "h-top" },
-      h("span", { class: "st " + status }, status),
+      h("span", { class: "st " + status.replace(/\s+/g, "-") }, status),
       h("span", { class: "title", title: e.title || "" }, e.title || e.kind),
       e.layout ? h("span", { class: "layout-badge " + (e.layout.problems ? "bad" : "ok"), title: e.layout.text || "" },
         e.layout.problems ? `layout ${e.layout.problems}` : "layout ok") : null,
@@ -350,6 +350,7 @@ function historyNode(e) {
           [h("h5", {}, "Logic before → after · " + asset.split("/").pop()), diffNode(lines)]) : null,
         e.layout ? layoutNode(e.layout) : null,
         e.note ? h("p", { class: "why" }, "Note: " + e.note) : null,
+        (e.log || []).length ? h("details", {}, h("summary", {}, "Unreal log while it ran"), h("pre", { class: "code" }, e.log.join("\n"))) : null,
         e.code ? h("details", {}, h("summary", {}, "Code that ran"), h("pre", { class: "code" }, e.code)) : null,
         e.output ? h("details", {}, h("summary", {}, "Output"), h("pre", { class: "code" }, e.output)) : null,
         e.kind === "edit" && status === "applied" ? h("div", { class: "h-actions" },
@@ -970,3 +971,4 @@ window.sa.on("restored", ({ tasks, unreal }) => {
   clampAll();
   addEventListener("resize", clampAll);
 })();
+window.sa.on("toast", (t) => toast(t.text, null, null, !!t.warn));

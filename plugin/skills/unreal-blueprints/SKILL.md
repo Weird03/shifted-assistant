@@ -32,7 +32,8 @@ PIN = unreal.BlueprintGraphPinLibrary
 # variables / functions / events
 BEL.add_member_variable(bp, "CloseDelay", BEL.get_basic_type_by_name("real"))  # check signature with help()
 BEL.list_member_variable_names(bp); BEL.list_graph_names(bp); BEL.list_events(bp)
-BEL.add_function_graph(bp, "MyFunc"); BEL.add_event_override(bp, "ReceiveTick")
+BEL.add_function_graph(bp, "MyFunc")
+ev = BEL.add_event_override(bp, "ReceiveBeginPlay", unreal.IntPoint(0, 0))   # position is required
 
 # graph editing
 ed   = GE.get_graph_editor_by_name(bp, "EventGraph")
@@ -40,7 +41,13 @@ node = ed.add_call_function_node("/Script/Engine.KismetSystemLibrary:Delay")
 br   = ed.add_branch_node()
 get  = ed.add_get_member_variable_node("IsUnlocked")
 ev   = ed.find_event_node("ReceiveBeginPlay")
-BEL.set_node_pos(node, x, y)                      # place nodes near related ones, ~300px apart
+n2   = ed.create_node_from_name("EventDispatchers|BindEventtoOnAudioFinished", unreal.Vector2D(x, y), [])  # Vector2D here
+BEL.set_node_pos(node, unreal.IntPoint(x, y))     # ONE IntPoint, not x, y. Only K2Nodes (not comment boxes)
+p = BEL.get_node_pos(node); p.x, p.y              # IntPoint
+ed.list_nodes_of_class(unreal.K2Node_CustomEvent) # find nodes by class
+ed.remove_nodes([n1, n2])                          # returns None: check the nodes are really gone afterwards
+for c in list(ed.list_comment_nodes()): BEL.get_comment_text(c), BEL.get_nodes_in_comment(c)
+ed.remove_comment_node(c)
 # pins: BEL.find_execute_pin(node), find_then_pin, find_input_pin(node, "Duration"), find_output_pin, find_condition_pin
 PIN.try_create_connection(pin_a, pin_b); PIN.break_pin_links(pin)
 ed.add_comment_to_nodes("What this does", [node, br])   # label new logic
@@ -50,6 +57,15 @@ BEL.compile_blueprint(bp)
 - Leave new nodes positioned and commented so the graph stays readable for the team.
 - Don't call `unreal.EditorAssetLibrary.save_asset` in `unreal_edit` code. Saving goes through `unreal_save`.
 - The project uses Paper2D/PaperZD (flipbooks, tilemaps) and Enhanced Input (IA_*, IMC_Main).
+
+## When an edit fails (read the first line of every result)
+Every `unreal_edit` result starts with a verdict. Anything but "Applied" comes back as a tool error. Never tell the user an edit worked unless the verdict says "Applied".
+- **EDIT FAILED**: the Python raised an error partway. The changes made before the error are still in the editor. The logic diff shows them. Clean those up (or include them) in your next edit, and check the failing call with `unreal_api_help` before retrying.
+- **NO CHANGE DETECTED**: the code ran, but nothing in the Blueprint changed. Unreal often logs an error and returns None instead of raising. Read the Unreal log section, find out why, and don't report success.
+- **APPLIED, BUT UNREAL LOGGED ERRORS**: some calls failed quietly. Check each part of your change in the diff.
+- **DOESN'T COMPILE**: fix the compile errors first.
+- Mistakes this project has already hit (don't repeat them): `set_node_pos(node, x, y)` (it takes one IntPoint); `create_node_from_name` with an IntPoint (it takes a Vector2D); `add_event_override` without a position; `get_node_pos`/`set_node_pos` on comment boxes (K2Nodes only); reading `graph.nodes` (protected); `ed.get_nodes()` (doesn't exist); `unreal.NodeEnabledState` (doesn't exist).
+- Write edit code to check its own work: after removing or connecting something, print whether it really happened (e.g. list the remaining node names) so the output proves it.
 
 ## Keep graphs tidy (teammates read these) - layout is checked on every edit
 - Never place nodes with guessed fixed offsets. After wiring, lay out with `import sa_layout`:

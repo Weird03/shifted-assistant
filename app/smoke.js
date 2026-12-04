@@ -6,7 +6,7 @@ const path = require("path");
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates, tasks }) {
+module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, run, settings, listener, updates, tasks, callTool }) {
   const out = process.env.SHIFTED_SMOKE;
   fs.mkdirSync(out, { recursive: true });
   const report = { platform: process.platform, scale: null, checks: [] };
@@ -62,6 +62,55 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
     await wait(2500);
     const js = (code) => win.webContents.executeJavaScript(code, true);
     report.scale = await js("window.devicePixelRatio");
+
+    // ---- edit verdicts: a fake Unreal answers like the real one, and every way an edit can go wrong
+    // must reach Claude as an error with a clear first line.
+    if (callTool) {
+      const net = require("net");
+      const logDir = path.join(out, "fake project", "Saved", "Logs");
+      fs.mkdirSync(logDir, { recursive: true });
+      const logFile = path.join(logDir, "Shifted.log");
+      fs.writeFileSync(logFile, "[2026.01.01-00.00.00:000][  0]LogInit: Display: fake editor\n");
+      let snap = "Event BeginPlay\n  -> Print String";
+      const fake = net.createServer((sock) => {
+        let buf = "";
+        sock.on("data", (d) => {
+          buf += d; const nl = buf.indexOf("\n"); if (nl < 0) return;
+          const { code } = JSON.parse(buf.slice(0, nl));
+          const reply = (success, output) => sock.end(JSON.stringify({ success, output }) + "\n");
+          const fn = (code.match(/sa_tools\.emit\(sa_tools\.(\w+)\(/) || [])[1];
+          if (fn === "snapshot") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": snap }));
+          if (fn === "compile_blueprints") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": [] }));
+          if (fn) return reply(true, "@@SA@@{}");
+          if (code.includes("RAISE")) { snap += "\n  + Delay"; return reply(false, "Traceback (most recent call last):\nTypeError: set_node_pos() takes at most 2 arguments (3 given)"); }
+          if (code.includes("NOOP")) { fs.appendFileSync(logFile, "[2026.01.01-00.00.01:000][  1]LogBlueprint: Error: Node 'K2Node_VariableSet_0' can't be removed\n"); return reply(true, "remove_nodes -> None"); }
+          if (code.includes("LOGERR")) { snap += "\n  + Branch"; fs.appendFileSync(logFile, "[2026.01.01-00.00.02:000][  2]LogPython: Error: pin 'Condition' not found\n"); return reply(true, "added"); }
+          snap += "\n  + Set IsOpen"; return reply(true, "done");
+        });
+      });
+      await new Promise((r, j) => fake.once("error", j).listen(47700, "127.0.0.1", r)).catch((e) => check("fake Unreal starts", false, String(e)));
+      const oldProject = settings.projectPath;
+      settings.projectPath = path.join(out, "fake project", "Shifted.uproject");
+      const cases = [
+        ["RAISE", "EDIT FAILED", true, "failed"],
+        ["NOOP", "NO CHANGE DETECTED", true, "no change"],
+        ["LOGERR", "APPLIED, BUT UNREAL LOGGED ERRORS", true, "applied with errors"],
+        ["FINE", "Applied (not saved yet).", false, "applied"],
+      ];
+      for (const [marker, head, isError, status] of cases) {
+        try {
+          const r = await callTool("unreal_edit", { title: "[smoke] " + marker, why: "smoke test", asset_paths: ["/Game/Smoke/BP_Test"],
+            changes: ["+ something"], code: "# " + marker }, "smoke", {});
+          const text = (r.__content || [])[0]?.text || "";
+          check(`edit verdict: ${marker}`, text.startsWith(head) && !!r.__isError === isError,
+            JSON.stringify({ first: text.split("\n")[0].slice(0, 120), isError: !!r.__isError }));
+        } catch (e) { check(`edit verdict: ${marker}`, false, e.stack); }
+      }
+      const statuses = (await getWin().webContents.executeJavaScript(`S.history.filter((e) => String(e.title).startsWith("[smoke]")).map((e) => e.status)`, true));
+      check("changes panel shows each verdict", cases.every(([, , , st]) => statuses.includes(st)), JSON.stringify(statuses));
+      settings.projectPath = oldProject;
+      fake.close();
+    }
 
     // ---- layout at several window sizes, every right-hand tab
     for (const [w, h] of [[980, 600], [1280, 680], [1440, 900]]) {

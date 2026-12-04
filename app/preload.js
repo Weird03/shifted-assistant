@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const CHANNELS = ["activity", "activity-update", "approval", "approval-done", "history", "unreal-status",
-  "task-update", "task-removed", "term-data", "restored", "update"];
+  "task-update", "task-removed", "term-data", "restored", "update", "toast"];
 
 // Platform class before first paint, so the Windows title bar layout never flashes in wrong.
 window.addEventListener("DOMContentLoaded", () => document.body.classList.add("platform-" + process.platform));

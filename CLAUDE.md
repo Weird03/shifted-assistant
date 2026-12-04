@@ -29,7 +29,7 @@ Electron companion app plus a Claude Code plugin. It lets the Shifted team (a UE
   Test on Windows, not just the Mac.
 
 ## Release (version X.Y.Z)
-1. Bump `app/package.json`, commit, push, then `git tag vX.Y.Z && git push origin vX.Y.Z`. CI attaches the Windows files to a draft release.
+1. Bump `app/package.json` **and `plugin/.claude-plugin/plugin.json` to the same version** (the app runs `claude plugin update` when they differ from the installed plugin; CI refuses a mismatch), commit, push, then `git tag vX.Y.Z && git push origin vX.Y.Z`. CI attaches the Windows files to a draft release.
 2. On the Mac: `cd app && npm run dist:mac`, then `scripts/release-mac.sh X.Y.Z`.
 3. Publish the release with notes, then add the version to `releases/index.html` and copy it to `docs/index.html`.
 - Never ship Windows builds made on the Mac: their uninstaller is broken.

@@ -259,6 +259,7 @@ pre.code { margin: 6px 0 0; max-height: 300px; overflow: auto; padding: 8px; bac
 .st::before { content: "["; color: var(--faint); } .st::after { content: "]"; color: var(--faint); }
 .st.applied, .st.done { color: var(--green); }
 .st.failed, .st.denied { color: var(--red); }
+.st.no-change, .st.applied-with-errors { color: var(--amber); }
 .st.running { color: var(--cyan); }
 .h-item > details { padding: 0 10px 8px; }
 .h-body { display: grid; gap: 8px; padding-top: 6px; }

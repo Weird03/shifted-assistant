@@ -335,11 +335,38 @@ async function layoutAfterEdit(entry, assets, before) {
       images.push({ type: "image", data: png.toString("base64"), mimeType: "image/png" });
     }
   }
-  if (!text.length) return null;
+  if (!text.length) return Object.keys(focus).length ? { text: "", images: [], total: 0, moved: true } : null;
   entry.layout = { problems: total, images: files, text: text.join("\n\n") };
-  return { text: text.join("\n\n"), images, total };
+  return { text: text.join("\n\n"), images, total, moved: Object.keys(focus).length > 0 };
 }
 
+// Unreal often fails quietly: an API call logs an error and returns None instead of raising.
+// So edits also read what Unreal wrote to its log while the code ran.
+function logMark() {
+  const f = editorLogPath();
+  try { return f ? { f, size: fs.statSync(f).size } : null; } catch { return null; }
+}
+function logProblemsSince(mark) {
+  if (!mark) return [];
+  try {
+    const size = fs.statSync(mark.f).size;
+    if (size <= mark.size) return [];
+    const fd = fs.openSync(mark.f, "r");
+    const len = Math.min(size - mark.size, 2_000_000);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    fs.closeSync(fd);
+    return buf.toString("utf8").split(/\r?\n/)
+      .filter((l) => /\bLog\w+: Error:/.test(l) ||
+        /\b(LogPython|LogBlueprint\w*|LogK2Compiler|LogScript|LogUObjectGlobals|LogEditorScripting): Warning:/.test(l))
+      .map((l) => l.replace(/^\[[^\]]*\]\[\s*\d+\]/, "").trim())
+      .filter((l, i, a) => a.indexOf(l) === i)
+      .slice(-40);
+  } catch { return []; }
+}
+
+// The first line of every edit result is a verdict Claude can't miss. Anything but a clean
+// success is returned as an MCP error, so Claude treats it as a failure and deals with it.
 async function doEdit(args, approvedBy, ctx = {}) {
   const assets = args.asset_paths || [];
   const entry = addHistory({ kind: "edit", title: args.title, why: args.why, changes: args.changes, assets, code: args.code,
@@ -347,22 +374,52 @@ async function doEdit(args, approvedBy, ctx = {}) {
   try {
     const before = await ue("snapshot", { asset_paths: assets });
     const posBefore = await ue("layout_positions", { asset_paths: assets }).catch(() => ({}));
+    const mark = logMark();
     const run = await unrealRun(args.code);
     const compile = await ue("compile_blueprints", { asset_paths: assets });
     const after = await ue("snapshot", { asset_paths: assets });
+    const logLines = logProblemsSince(mark);
     const diffs = {};
     for (const a of assets) diffs[a] = lineDiff(before[a] || "", after[a] || "");
-    Object.assign(entry, { status: run.success ? "applied" : "failed", output: (run.output || "").slice(-8000), compile, diffs });
+    const logicChanged = Object.values(diffs).some((l) => l.some((d) => d.t !== " "));
     const layout = await layoutAfterEdit(entry, assets, posBefore).catch((e) => ({ text: "Layout check failed: " + (e.message || e), images: [], total: 0 }));
+    const moved = !!(layout && layout.moved);
+    const claimsChange = (args.changes || []).some((c) => /^\s*[-+~−]/.test(c));
+    const errs = Object.entries(compile).filter(([, e]) => e.length).map(([a, e]) => a + ":\n  " + e.join("\n  ")).join("\n");
+    const logErrors = logLines.filter((l) => /: Error:/.test(l));
+
+    let verdict, status, isError = true;
+    if (!run.success) {
+      status = "failed";
+      verdict = "EDIT FAILED: the Python raised an error (see Output). It stopped partway, so any changes made before the error ARE in the editor now (see the logic diff below). " +
+        "Fix or undo those before retrying. Check the exact signature with unreal_api_help instead of guessing.";
+    } else if (errs) {
+      status = "failed";
+      verdict = "EDIT APPLIED BUT THE BLUEPRINT DOESN'T COMPILE (see Compile errors). Fix it before doing anything else.";
+    } else if (claimsChange && assets.length && !logicChanged && !moved) {
+      status = "no change";
+      verdict = "NO CHANGE DETECTED: the code ran without an error, but the Blueprint logic and node positions are exactly the same as before. " +
+        "Unreal usually logs the reason and returns None/False instead of raising" + (logLines.length ? " (see Unreal log)" : "") + ". " +
+        "Don't tell the user it worked. (Comment boxes aren't part of the logic diff: if this edit only changed comments, confirm with unreal_layout_check.)";
+    } else if (logErrors.length) {
+      status = "applied with errors";
+      verdict = "APPLIED, BUT UNREAL LOGGED ERRORS while it ran (see Unreal log). Check that every part of the change really happened before telling the user it worked.";
+    } else {
+      status = "applied";
+      isError = false;
+      verdict = "Applied (not saved yet).";
+    }
+    Object.assign(entry, { status, output: (run.output || "").slice(-8000), compile, diffs, log: logLines });
     updateHistory(entry);
     const diffText = assets.map((a) => `--- ${a}\n` + diffs[a].filter((d) => d.t !== " ").map((d) => d.t + " " + d.s).slice(0, 200).join("\n")).join("\n");
-    const errs = Object.entries(compile).filter(([, e]) => e.length).map(([a, e]) => a + ":\n  " + e.join("\n  ")).join("\n");
-    const summary = (run.success ? "Applied (not saved yet)." : "The Python raised an error; some changes may have been applied.") +
+    const text = verdict +
       "\n\nOutput:\n" + clip(run.output || "(none)", 12000) +
       "\n\nCompile errors:\n" + (errs || "none") +
-      "\n\nLogic diff (- before / + after):\n" + (diffText.trim() || "(no visible change in the Blueprint logic)");
-    const text = summary + (layout ? "\n\nLAYOUT CHECK (nodes this edit added or moved):\n" + layout.text : "");
-    return layout && layout.images.length ? { __content: [{ type: "text", text }, ...layout.images] } : text;
+      (logLines.length ? "\n\nUnreal log (errors/warnings while this ran):\n" + logLines.join("\n") : "") +
+      "\n\nLogic diff (- before / + after):\n" + (diffText.trim() || "(no visible change in the Blueprint logic)") +
+      (layout && layout.text ? "\n\nLAYOUT CHECK (nodes this edit added or moved):\n" + layout.text : "") +
+      (isError ? "\n\n" + verdict.split(":")[0] + "." : "");
+    return { __content: [{ type: "text", text }, ...((layout && layout.images) || [])], __isError: isError };
   } catch (e) {
     Object.assign(entry, { status: "failed", output: String(e.message || e) });
     updateHistory(entry);
@@ -596,7 +653,7 @@ async function handleMcp(msg) {
         }
       }
       const out = await callTool(name, args, approvedBy, ctx);
-      if (out && out.__content) return { jsonrpc: "2.0", id, result: { content: out.__content } };
+      if (out && out.__content) return { jsonrpc: "2.0", id, result: { content: out.__content, ...(out.__isError ? { isError: true } : {}) } };
       return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 1) }] } };
     } catch (e) {
       return { jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: String(e.message || e) }] } };
@@ -805,6 +862,25 @@ async function setPluginEnabled(on) {
   if (process.env.SHIFTED_KEEP_PLUGIN) return;
   const r = await run(findClaude(), ["plugin", on ? "enable" : "disable", `${PLUGIN}@shifted-tools`]);
   if (on) pluginToggledOn = r.ok || /already enabled/i.test(r.out);
+}
+// Claude Code keeps its own copy of the plugin (~/.claude/plugins/cache), so a new app version's skill and
+// hooks only reach Claude after "claude plugin update". Do that at start whenever the versions differ.
+async function syncPlugin() {
+  if (process.env.SHIFTED_KEEP_PLUGIN) return;
+  try {
+    const root = pluginRoot();
+    const bundled = JSON.parse(fs.readFileSync(path.join(root, "plugin", ".claude-plugin", "plugin.json"), "utf8")).version;
+    const reg = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".claude", "plugins", "installed_plugins.json"), "utf8"));
+    const inst = ((reg.plugins || {})[`${PLUGIN}@shifted-tools`] || [])[0];
+    if (!inst || inst.version === bundled) return;
+    const claude = findClaude();
+    await run(claude, ["plugin", "marketplace", "add", root]);
+    await run(claude, ["plugin", "marketplace", "update", "shifted-tools"]);
+    const r = await run(claude, ["plugin", "update", `${PLUGIN}@shifted-tools`]);
+    console.log("plugin update", inst.version, "->", bundled, r.out);
+    if (r.ok) send("toast", { text: `Claude plugin updated to ${bundled}. Tasks that are already running pick it up when you resume them.` });
+    else logError("plugin update", r.out);
+  } catch (e) { logError("plugin sync", e); }
 }
 ipcMain.handle("install-plugin", async () => {
   const claude = findClaude();
@@ -1026,8 +1102,8 @@ else {
     startServer();
     createWindow();
     if (process.env.SHIFTED_SMOKE)
-      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates, tasks });
-    else { setPluginEnabled(true).catch(() => {}); updates.start(); }
+      require("./smoke")({ app, getWin: () => win, launchUnreal, findClaude, run, settings, listener: LISTENER, updates, tasks, callTool });
+    else { syncPlugin().finally(() => setPluginEnabled(true)).catch(() => {}); updates.start(); }
     pollUnreal();
     setInterval(async () => { await pollUnreal(); trackUnrealOpen(); }, 5000);
   });

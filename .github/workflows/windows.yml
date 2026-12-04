@@ -116,6 +116,8 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $ver = (Get-Content app/package.json | ConvertFrom-Json).version
           if ("v$ver" -ne $tag) { throw "tag $tag doesn't match package.json version $ver" }
+          $pv = (Get-Content plugin/.claude-plugin/plugin.json | ConvertFrom-Json).version
+          if ($pv -ne $ver) { throw "plugin/.claude-plugin/plugin.json version $pv must match the app version $ver (that's how teammates' Claude gets the new plugin)" }
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) { gh release create $tag --draft --title "Shifted Assistant $ver" --notes "Release notes coming." }
           $files = Get-ChildItem app/dist -File | Where-Object { $_.Name -match '^(Shifted-Assistant-.*\.exe(\.blockmap)?|latest\.yml)$' } | ForEach-Object FullName

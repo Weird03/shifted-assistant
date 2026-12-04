@@ -35,8 +35,8 @@ jobs:
           $u = Start-Process "$env:RUNNER_TEMP\un-copy.exe" -ArgumentList "/S", "_?=$env:RUNNER_TEMP\nowhere" -PassThru
           if (-not $u.WaitForExit(20000)) { $u.Kill(); "old uninstaller: still running after 20s (probably showing an error box)" } else { "old uninstaller exit: $($u.ExitCode)" }
           $n = Start-Process $new -ArgumentList "/S" -PassThru
-          if (-not $n.WaitForExit(180000)) { $n.Kill(); throw "upgrade ${{ matrix.from }} -> $latest hung (probably showing an error box)" }
-          "upgrade ${{ matrix.from }} -> $latest: exit $($n.ExitCode)"
+          if (-not $n.WaitForExit(180000)) { $n.Kill(); throw "upgrade ${{ matrix.from }} -> ${latest} hung (probably showing an error box)" }
+          "upgrade ${{ matrix.from }} -> ${latest}: exit $($n.ExitCode)"
           $v = (Get-Item "$loc\Shifted Assistant.exe").VersionInfo.ProductVersion
           "installed now: $v"
           if ($n.ExitCode -ne 0 -or -not ($v -eq $latest -or $v -eq "$latest.0")) { throw "upgrade from ${{ matrix.from }} failed" }

@@ -139,7 +139,10 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.5", date: "Dec 3, 2026", current: true, notes: [
+  { v: "0.3.6", date: "Dec 3, 2026", current: true, notes: [
+    "The bottom bar always shows your version (v0.3.6 · updates), next to the project name. Click it to check for updates; it turns orange when one is out, and one more click updates and restarts.",
+    "Narrow windows: long project names are shortened so the bottom bar's buttons stay visible."] },
+  { v: "0.3.5", date: "Dec 3, 2026", notes: [
     "Windows: upgrading from 0.2.0 or 0.3.0 no longer gets stuck on \"Installer integrity check has failed\" or \"cannot be closed\". Those versions shipped a damaged uninstaller; the new installer skips it. Tested upgrading from 0.2.0, 0.3.0, 0.3.1 and 0.3.4."] },
   { v: "0.3.4", date: "Dec 3, 2026", notes: [
     "Windows: the installer no longer stops with \"Shifted Assistant cannot be closed\" when something from an earlier session is still running in the background; it closes it first.",
@@ -174,6 +177,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.6.exe","0.3.6","Windows",107119691,"a094e9269418bd8face602ba4677d52555bbc22134ae1d08b1aa7943c1adbfed"],
+  ["Shifted-Assistant-0.3.6-portable.exe","0.3.6","Windows (portable)",96719321,"88056c7fed3f330edb85c50324c6db912bbeea14eade1bbe4f9ff9b4110e2ea4"],
+  ["Shifted-Assistant-0.3.6-mac-apple-chip.dmg","0.3.6","Mac · Apple chip",114795860,"3e0b1c5d3efe1de6d68283f145bb70660eb4ab2d61449c8446e60a558b2e300d"],
+  ["Shifted-Assistant-0.3.6-mac-intel.dmg","0.3.6","Mac · Intel",120323287,"c909aa160f8352e12f0343376f878d06bd9620cb910b797e3f7603308b29266d"],
   ["Shifted-Assistant-Setup-0.3.5.exe","0.3.5","Windows",107119507,"602acd3e7285f42fc3503d8527b8169121da9adf925ebd18682d22568cfdaf34"],
   ["Shifted-Assistant-0.3.5-portable.exe","0.3.5","Windows (portable)",96722329,"28d4682914ffbaf204eff739d43dfb47ddd063a8319ae98bf7f1893d195b91a7"],
   ["Shifted-Assistant-0.3.5-mac-apple-chip.dmg","0.3.5","Mac · Apple chip",114795448,"028426c320cb053ddfc14948ecfd5d8836ecb9442200416785a01590b215e289"],
@@ -206,7 +213,7 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.5.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.6.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>

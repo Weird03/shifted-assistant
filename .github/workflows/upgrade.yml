@@ -1,0 +1,42 @@
+name: Upgrade from older versions
+
+# Installs each older release from GitHub, checks its uninstaller, then installs the newest build over it.
+on:
+  workflow_dispatch:
+
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ["0.2.0", "0.3.0", "0.3.1", "0.3.3"]
+    steps:
+      - name: Install ${{ matrix.from }}, check its uninstaller, upgrade to the latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = "${{ github.repository }}"
+          $latest = (gh release view -R $repo --json tagName --jq .tagName).TrimStart("v")
+          gh release download "v${{ matrix.from }}" -R $repo -p "Shifted-Assistant-Setup-*.exe" -D old
+          gh release download "v$latest" -R $repo -p "Shifted-Assistant-Setup-*.exe" -D new
+          $old = (Get-ChildItem old -Filter *.exe)[0].FullName
+          $new = (Get-ChildItem new -Filter *.exe)[0].FullName
+          $p = Start-Process $old -ArgumentList "/S" -PassThru -Wait
+          "install ${{ matrix.from }}: exit $($p.ExitCode)"
+          $guid = "38d8d355-dc27-5c75-91b3-38780cbf2c2b"
+          $loc = (Get-ItemProperty "HKCU:\Software\$guid" -ErrorAction SilentlyContinue).InstallLocation
+          "install folder: $loc"
+          Get-ChildItem $loc -Filter "Uninstall*.exe" | % { "uninstaller: $($_.Name) $($_.Length) bytes" }
+          # does the old uninstaller pass its own integrity check? (copy it so it doesn't remove anything)
+          $un = (Get-ChildItem $loc -Filter "Uninstall*.exe")[0].FullName
+          Copy-Item $un "$env:RUNNER_TEMP\un-copy.exe"
+          $u = Start-Process "$env:RUNNER_TEMP\un-copy.exe" -ArgumentList "/S", "_?=$env:RUNNER_TEMP\nowhere" -PassThru
+          if (-not $u.WaitForExit(20000)) { $u.Kill(); "old uninstaller: still running after 20s (probably showing an error box)" } else { "old uninstaller exit: $($u.ExitCode)" }
+          $n = Start-Process $new -ArgumentList "/S" -PassThru
+          if (-not $n.WaitForExit(180000)) { $n.Kill(); throw "upgrade ${{ matrix.from }} -> $latest hung (probably showing an error box)" }
+          "upgrade ${{ matrix.from }} -> $latest: exit $($n.ExitCode)"
+          $v = (Get-Item "$loc\Shifted Assistant.exe").VersionInfo.ProductVersion
+          "installed now: $v"
+          if ($n.ExitCode -ne 0 -or -not ($v -eq $latest -or $v -eq "$latest.0")) { throw "upgrade from ${{ matrix.from }} failed" }

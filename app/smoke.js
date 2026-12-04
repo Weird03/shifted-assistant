@@ -84,6 +84,18 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
       for (const tab of ["review", "changes"]) {
         await js(`document.querySelector('.inspector .tab[data-tab="${tab}"]').click()`);
         await wait(250);
+        if (tab === "changes") {
+          // open every change's details; nothing in them may stick out past the panel
+          const over = await js(`(() => {
+            document.querySelectorAll('#tab-changes details').forEach((d) => (d.open = true));
+            const body = document.querySelector('.insp-body').getBoundingClientRect();
+            return [...document.querySelectorAll('#tab-changes .h-item *')]
+              .filter((el) => el.getBoundingClientRect().right > body.right + 1 && el.getClientRects().length)
+              .slice(0, 5).map((el) => el.tagName + "." + el.className + " " + Math.round(el.getBoundingClientRect().right - body.right) + "px");
+          })()`);
+          await wait(400);
+          check(`change details fit the panel at ${w}x${h}`, over.length === 0, JSON.stringify(over));
+        }
         const img = await win.webContents.capturePage();
         fs.writeFileSync(path.join(out, `app-${w}x${h}-${tab}.png`), img.toPNG());
       }

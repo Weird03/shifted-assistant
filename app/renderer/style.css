@@ -591,3 +591,9 @@ dialog.dialog { margin: auto; }
 #project-btn { max-width: 300px; }
 #project-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1100px) { #project-btn { max-width: 180px; } }
+
+/* details panel: wide content (logic diff, code, layout picture) scrolls inside the panel instead of being cut off */
+.h-body { grid-template-columns: minmax(0, 1fr); }
+.h-body > *, .layout-box, .h-item, .h-item > details { min-width: 0; }
+.diff, .layout-box pre.code { max-width: 100%; }
+.layout-img { max-width: 100%; height: auto; }

@@ -531,14 +531,16 @@ function updateLabel(u) {
   if (u.status === "downloading") return `downloading ${u.percent || 0}%`;
   if (u.status === "ready") return "restart to update";
   if (u.status === "installing") return "restarting…";
-  return "";
+  if (u.status === "checking") return "checking…";
+  return u.current ? `v${u.current} · updates` : "updates";
 }
 function renderUpdate(u) {
   UPD = u || UPD;
   const b = $("update-btn");
   const label = updateLabel(UPD);
   b.textContent = label;
-  b.classList.toggle("hidden", !label);
+  // always shown: the version, and a click checks for updates; orange when there's one to get
+  b.classList.toggle("has-update", ["available", "downloading", "ready", "installing"].includes(UPD.status));
   if (UPD.current) $("app-ver").textContent = "v" + UPD.current;
   if (!$("update-dialog").open) return;
   const can = UPD.canInstall;
@@ -557,7 +559,16 @@ function renderUpdate(u) {
     : "This copy is running from the disk image or a read-only folder, so it can't replace itself. Install the new version over it.";
 }
 function openUpdate() { $("update-dialog").showModal(); renderUpdate(); }
-$("update-btn").onclick = openUpdate;
+async function checkNow() {
+  if (["available", "downloading", "ready", "installing"].includes(UPD.status)) return openUpdate();
+  renderUpdate({ ...UPD, status: "checking" });
+  const u = await window.sa.checkUpdate();
+  renderUpdate(u);
+  if (u.status === "available" || u.status === "ready") openUpdate();
+  else if (u.status === "none") toast(`You have the latest version (${u.current}).`);
+  else if (u.status === "error") toast("Couldn't check for updates: " + u.error, null, null, true);
+}
+$("update-btn").onclick = checkNow;
 $("update-later").onclick = () => $("update-dialog").close();
 $("update-go").onclick = async () => {
   if (UPD.status === "ready") return window.sa.installUpdate();
@@ -565,13 +576,7 @@ $("update-go").onclick = async () => {
   window.sa.openExternal(UPD.page || UPD.url);
   $("update-dialog").close();
 };
-$("app-ver").onclick = async () => {
-  const u = await window.sa.checkUpdate();
-  renderUpdate(u);
-  if (u.status === "available" || u.status === "ready") openUpdate();
-  else if (u.status === "none") toast(`You have the latest version (${u.current}).`);
-  else if (u.status === "error") toast("Couldn't check for updates: " + u.error, null, null, true);
-};
+$("app-ver").onclick = checkNow;
 window.sa.on("update", (u) => {
   const fresh = u.status === "available" && UPD.status !== "available";
   renderUpdate(u);

@@ -578,10 +578,16 @@ body.clean-font .md-h1, body.clean-font .md-h2 { font-size: 14px; }
 /* updates */
 .brand .ver { background: none; border: 0; padding: 0; cursor: pointer; -webkit-app-region: no-drag; }
 .brand .ver:hover { color: var(--accent); }
-.sb-item.update-btn { background: var(--accent-deep); color: var(--accent-ink); font-weight: 700; }
-.sb-item.update-btn:hover { background: #d47828; color: #fff; }
+.sb-item.update-btn.has-update { background: var(--accent-deep); color: var(--accent-ink); font-weight: 700; }
+.sb-item.update-btn.has-update:hover { background: #d47828; color: #fff; }
 .update-notes { max-height: 46vh; overflow: auto; margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--line-2); background: var(--bg); }
 .warn-text { color: var(--amber); }
 
 /* dialogs centre themselves with margin:auto; the pixel-frame rule above sets margin:2px on everything framed */
 dialog.dialog { margin: auto; }
+
+/* narrow windows: the version/updates button must stay visible */
+@media (max-width: 1100px) { #sb-keys, #sb-clock { display: none; } }
+#project-btn { max-width: 300px; }
+#project-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1100px) { #project-btn { max-width: 180px; } }

@@ -139,7 +139,10 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.6", date: "Dec 3, 2026", current: true, notes: [
+  { v: "0.3.7", date: "Dec 3, 2026", current: true, notes: [
+    "Approving Unreal edits from a task: if saving the task list or showing the notification failed (seen on Windows), the approval crashed with \"HTTP 500\" and no card appeared. Fixed.",
+    "Errors in the app's local server are written to ~/.shifted-assistant/errors.log so problems can be traced."] },
+  { v: "0.3.6", date: "Dec 3, 2026", notes: [
     "The bottom bar always shows your version (v0.3.6 · updates), next to the project name. Click it to check for updates; it turns orange when one is out, and one more click updates and restarts.",
     "Narrow windows: long project names are shortened so the bottom bar's buttons stay visible."] },
   { v: "0.3.5", date: "Dec 3, 2026", notes: [
@@ -177,6 +180,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.7.exe","0.3.7","Windows",107124390,"e3a8de5c48b2aede6979855c1538970e422a6d2e6f33060f0fe0fc51c2ce0099"],
+  ["Shifted-Assistant-0.3.7-portable.exe","0.3.7","Windows (portable)",96720768,"d38ade74eab84ac33d7266751d701cd22410e227dab233db25f483bc79c7b77c"],
+  ["Shifted-Assistant-0.3.7-mac-apple-chip.dmg","0.3.7","Mac · Apple chip",114794620,"fa20c54548916883e152cefb2a8f8b54b8e017a0dde137dfbcf7fb5ae57bfae3"],
+  ["Shifted-Assistant-0.3.7-mac-intel.dmg","0.3.7","Mac · Intel",120331001,"45d3aca1aaccf999ae916120a04727e4ab77573df729708185209e45f9d40dfb"],
   ["Shifted-Assistant-Setup-0.3.6.exe","0.3.6","Windows",107119691,"a094e9269418bd8face602ba4677d52555bbc22134ae1d08b1aa7943c1adbfed"],
   ["Shifted-Assistant-0.3.6-portable.exe","0.3.6","Windows (portable)",96719321,"88056c7fed3f330edb85c50324c6db912bbeea14eade1bbe4f9ff9b4110e2ea4"],
   ["Shifted-Assistant-0.3.6-mac-apple-chip.dmg","0.3.6","Mac · Apple chip",114795860,"3e0b1c5d3efe1de6d68283f145bb70660eb4ab2d61449c8446e60a558b2e300d"],
@@ -213,7 +220,7 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.6.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.7.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>

@@ -59,10 +59,14 @@ class Tasks {
   }
   flushAll() { for (const id of [...this.terms.keys()]) this.flush(id); }
 
+  // Saving is bookkeeping: if Windows has the file locked (antivirus, OneDrive, a second copy of the app),
+  // log it and carry on, so an approval or a terminal never fails because of it.
   save() {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const keep = this.list.map(({ running, ...t }) => t);
-    fs.writeFileSync(this.file, JSON.stringify(keep, null, 1));
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const keep = this.list.map(({ running, ...t }) => t);
+      fs.writeFileSync(this.file, JSON.stringify(keep, null, 1));
+    } catch (e) { console.error("couldn't save tasks:", e); }
   }
 
   get(id) { return this.list.find((t) => t.id === id); }
@@ -73,7 +77,10 @@ class Tasks {
     return { ...t, running: !!term, attention: t.attention || 0 };
   }
   all() { return this.list.map((t) => this.public(t)); }
-  emit(t) { this.save(); this.send("task-update", this.public(t)); }
+  emit(t) {
+    this.save();
+    try { this.send("task-update", this.public(t)); } catch (e) { console.error("couldn't send task update:", e); }
+  }
 
   create({ title, prompt }) {
     const t = {

@@ -52,6 +52,13 @@ function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(data, null, 1));
 }
+// Errors from the local server go to ~/.shifted-assistant/errors.log with the full stack, so a
+// "HTTP 500" in Claude Code can be traced to the exact line.
+function logError(where, e) {
+  const line = `${new Date().toISOString()} v${app.getVersion()} ${process.platform} ${where}: ${(e && e.stack) || e}\n`;
+  console.error(line);
+  try { fs.appendFileSync(path.join(os.homedir(), ".shifted-assistant", "errors.log"), line); } catch {}
+}
 function setupDataDir() {
   // copy the in-editor Python to a stable path without spaces (app bundles can move)
   for (const dir of new Set([UNREAL_DIR, PY_DIR])) {
@@ -395,7 +402,7 @@ function requestApproval(toolName, args, meta, onCancel) {
   const id = crypto.randomUUID();
   const task = tasks && (tasks.get(meta.taskId) || tasks.bySession(meta.session_id));
   const card = { id, tool: toolName, args, created: Date.now(), session: meta.session_id, cwd: meta.cwd, taskId: task ? task.id : null };
-  if (task) tasks.activity(task, { attention: (task.attention || 0) + 1 });
+  try { if (task) tasks.activity(task, { attention: (task.attention || 0) + 1 }); } catch (e) { logError("approval bookkeeping", e); }
   return new Promise((resolve) => {
     const timer = setTimeout(() => finish({ approve: false, note: "No one answered in time" }), APPROVAL_TIMEOUT_MS);
     function finish(decision) {
@@ -403,7 +410,7 @@ function requestApproval(toolName, args, meta, onCancel) {
       if (!pending.has(id)) return;
       pending.delete(id);
       send("approval-done", { id, ...decision });
-      if (task) tasks.activity(task, { attention: Math.max(0, (task.attention || 1) - 1) });
+      try { if (task) tasks.activity(task, { attention: Math.max(0, (task.attention || 1) - 1) }); } catch (e) { logError("approval bookkeeping", e); }
       if (decision.approve) approvedCalls.push({ key: stableKey(toolName, args), expires: Date.now() + 120000,
         session: meta.session_id, taskId: card.taskId, by: decision.by });
       else addHistory({ kind: toolName.replace("unreal_", ""), title: args.title || toolName, why: args.why, changes: args.changes,
@@ -413,8 +420,10 @@ function requestApproval(toolName, args, meta, onCancel) {
     pending.set(id, { card, finish });
     if (onCancel) onCancel(() => finish({ approve: false, note: "Claude Code stopped waiting (interrupted or timed out)" }));
     send("approval", card);
-    if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-    if (Notification.isSupported()) new Notification({ title: (task ? task.title + ": " : "") + "Claude wants to change Unreal assets", body: args.title || toolName }).show();
+    try {
+      if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+      if (Notification.isSupported()) new Notification({ title: (task ? task.title + ": " : "") + "Claude wants to change Unreal assets", body: args.title || toolName }).show();
+    } catch (e) { logError("approval notification", e); }
   });
 }
 ipcMain.handle("decide", (_e, { id, approve, note }) => {
@@ -622,7 +631,8 @@ function startServer() {
       if (url.pathname === "/health") return json(res, 200, { ok: true, unreal: unrealStatus.connected });
       json(res, 404, { error: "not found" });
     } catch (e) {
-      json(res, 500, { error: String(e.message || e) });
+      logError(`${req.method} ${url.pathname}`, e);
+      json(res, 500, { error: String(e.message || e), where: String((e && e.stack) || "").split("\n").slice(0, 4).join(" | ") });
     }
   });
   server.on("error", (e) => {

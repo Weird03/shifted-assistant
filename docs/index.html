@@ -139,7 +139,10 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.3", date: "Dec 3, 2026", current: true, notes: [
+  { v: "0.3.4", date: "Dec 3, 2026", current: true, notes: [
+    "Windows: the installer no longer stops with \"Shifted Assistant cannot be closed\" when something from an earlier session is still running in the background; it closes it first.",
+    "Windows: closing the app also ends everything its task terminals started."] },
+  { v: "0.3.3", date: "Dec 3, 2026", notes: [
     "Updates are one click, right in the app: update now downloads, installs and restarts by itself, and your tasks come back afterwards.",
     "Works for the installed Windows app, the portable .exe, and the Mac app in Applications. Tested end to end on Windows and Mac.",
     "On 0.3.2 for Windows (installed)? Click update in the bottom bar. Everyone else installs this one by hand once."] },
@@ -169,6 +172,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.4.exe","0.3.4","Windows",107119317,"01737c8894907f18846fe3cd24180104d3822592c08d03b121c9304098df188e"],
+  ["Shifted-Assistant-0.3.4-portable.exe","0.3.4","Windows (portable)",96713907,"b8a607f0d103350b61620bea990695fa33d3e317571c565d816d7981ef0c11f8"],
+  ["Shifted-Assistant-0.3.4-mac-apple-chip.dmg","0.3.4","Mac · Apple chip",114795589,"4b149524d49f12ba054fb640b7ef8a07cfc39aa8cb31e58d7fac9f306beb2883"],
+  ["Shifted-Assistant-0.3.4-mac-intel.dmg","0.3.4","Mac · Intel",120323056,"e3714db151515393b83b30c1ec8b6a13a93b5b8acfbce9a8988a88b70b88ea16"],
   ["Shifted-Assistant-Setup-0.3.3.exe","0.3.3","Windows",107123022,"7fdd29d402b613ff63586b51dac74942572300cdfaf737c4cf045499aac90edd"],
   ["Shifted-Assistant-0.3.3-portable.exe","0.3.3","Windows (portable)",96712436,"3c58e049c1de7a7f65dce9bc315e2102d46042e325c516ca63326e54452c8a40"],
   ["Shifted-Assistant-0.3.3-mac-apple-chip.dmg","0.3.3","Mac · Apple chip",114795062,"e4ab0c388e22a1d70e565e815567ff6f37d6b81a675eb8ffef670065e0698066"],
@@ -193,7 +200,7 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.3.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.4.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>

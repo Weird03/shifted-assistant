@@ -597,3 +597,12 @@ dialog.dialog { margin: auto; }
 .h-body > *, .layout-box, .h-item, .h-item > details { min-width: 0; }
 .diff, .layout-box pre.code { max-width: 100%; }
 .layout-img { max-width: 100%; height: auto; }
+
+/* resizable panels */
+.sidebar, .inspector { position: relative; }
+.panel-grip { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 30; cursor: col-resize; -webkit-app-region: no-drag; }
+.panel-grip.right { right: -4px; }
+.panel-grip.left { left: -4px; }
+.panel-grip:hover, body.resizing .panel-grip { background: var(--accent); opacity: .55; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+body.resizing iframe, body.resizing .xterm { pointer-events: none; }

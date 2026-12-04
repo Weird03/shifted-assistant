@@ -921,3 +921,52 @@ window.sa.on("restored", ({ tasks, unreal }) => {
   }
   window.sa.restoreNow(size.cols, size.rows);
 })();
+
+// ============================================================ resizable panels
+// Drag the line between the panels to resize them; double-click it to go back to the default.
+// Sizes are remembered. The terminal refits by itself (ResizeObserver on #terms).
+(() => {
+  const root = document.documentElement;
+  const MIN_MAIN = 360;
+  const panels = [
+    { key: "side-w", el: document.querySelector(".sidebar"), edge: "right", min: 180, max: 560 },
+    { key: "insp-w", el: document.querySelector(".inspector"), edge: "left", min: 260, max: 1200 },
+  ];
+  const clampAll = () => {
+    for (const p of panels) {
+      const saved = Number(localStorage.getItem("panel-" + p.key));
+      if (!saved) { root.style.removeProperty("--" + p.key); continue; }
+      const other = panels.find((o) => o !== p);
+      const room = innerWidth - MIN_MAIN - other.el.getBoundingClientRect().width;
+      root.style.setProperty("--" + p.key, Math.round(Math.max(p.min, Math.min(saved, p.max, room))) + "px");
+    }
+  };
+  for (const p of panels) {
+    const grip = h("div", { class: "panel-grip " + p.edge, title: "Drag to resize · double-click to reset", role: "separator", "aria-orientation": "vertical" });
+    p.el.append(grip);
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      document.body.classList.add("resizing");
+      const startX = e.clientX, startW = p.el.getBoundingClientRect().width;
+      const move = (ev) => {
+        const dx = ev.clientX - startX;
+        const other = panels.find((o) => o !== p);
+        const room = innerWidth - MIN_MAIN - other.el.getBoundingClientRect().width;
+        const w = Math.max(p.min, Math.min(startW + (p.edge === "right" ? dx : -dx), p.max, room));
+        root.style.setProperty("--" + p.key, Math.round(w) + "px");
+      };
+      const up = () => {
+        grip.removeEventListener("pointermove", move);
+        document.body.classList.remove("resizing");
+        localStorage.setItem("panel-" + p.key, Math.round(p.el.getBoundingClientRect().width));
+      };
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up, { once: true });
+      grip.addEventListener("lostpointercapture", up, { once: true });
+    });
+    grip.addEventListener("dblclick", () => { localStorage.removeItem("panel-" + p.key); clampAll(); });
+  }
+  clampAll();
+  addEventListener("resize", clampAll);
+})();

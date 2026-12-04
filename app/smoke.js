@@ -100,6 +100,25 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
         fs.writeFileSync(path.join(out, `app-${w}x${h}-${tab}.png`), img.toPNG());
       }
     }
+    // panels resize by dragging the line between them (a real mouse drag)
+    {
+      win.setContentSize(1280, 680);
+      await wait(600);
+      const g = await js(`(() => { localStorage.removeItem("panel-insp-w"); dispatchEvent(new Event("resize"));
+        const r = document.querySelector(".inspector .panel-grip").getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 200), w: document.querySelector(".inspector").getBoundingClientRect().width }; })()`);
+      const wc = win.webContents;
+      wc.sendInputEvent({ type: "mouseMove", x: g.x, y: g.y });
+      wc.sendInputEvent({ type: "mouseDown", x: g.x, y: g.y, button: "left", clickCount: 1 });
+      for (let i = 1; i <= 10; i++) { wc.sendInputEvent({ type: "mouseMove", x: g.x - i * 15, y: g.y, button: "left", modifiers: ["leftButtonDown"] }); await wait(30); }
+      wc.sendInputEvent({ type: "mouseUp", x: g.x - 150, y: g.y, button: "left", clickCount: 1 });
+      await wait(400);
+      const after = await js(`({ w: document.querySelector(".inspector").getBoundingClientRect().width, saved: localStorage.getItem("panel-insp-w") })`);
+      check("drag the divider to widen the details panel", after.w > g.w + 100 && after.saved, JSON.stringify({ before: g.w, after }));
+      const img = await wc.capturePage();
+      fs.writeFileSync(path.join(out, "app-1280x680-resized.png"), img.toPNG());
+      await js(`localStorage.removeItem("panel-insp-w"); localStorage.removeItem("panel-side-w"); dispatchEvent(new Event("resize"))`);
+    }
     // a real desktop shot: the window buttons are drawn by Windows, so capturePage doesn't show them
     win.setContentSize(980, 600);
     win.setPosition(0, 0);

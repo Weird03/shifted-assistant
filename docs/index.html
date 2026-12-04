@@ -139,7 +139,10 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.10", date: "Dec 4, 2026", current: true, notes: [
+  { v: "0.3.11", date: "Dec 4, 2026", current: true, notes: [
+    "Orange \"Claude:\" boxes: after every edit, the app wraps each node Claude added in an orange comment box labelled with the edit's title. They stay until a teammate clicks Clear Claude marks.",
+    "Mandatory change notes: every save of Claude's edits writes ClaudeChanges/<date>_<user>_<title>.md and adds it to the same Perforce changelist. No note, no save."] },
+  { v: "0.3.10", date: "Dec 4, 2026", notes: [
     "Claude knows when an edit fails: every result starts with a verdict (EDIT FAILED, NO CHANGE DETECTED, APPLIED BUT UNREAL LOGGED ERRORS, DOESN'T COMPILE, or Applied), and anything but Applied reaches Claude as an error.",
     "The app reads Unreal's log during each edit, catching quiet failures that used to count as applied.",
     "Fewer failed edits: fixed wrong examples in Claude's Blueprint guide, and the app now keeps Claude Code's copy of the plugin up to date (it was stuck on the first version)."] },
@@ -187,6 +190,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.11.exe","0.3.11","Windows",107128048,"12ff6e786966d27016e2685eacd73c385664275520cc9126cac026b2b9946c73"],
+  ["Shifted-Assistant-0.3.11-portable.exe","0.3.11","Windows (portable)",96720941,"aed49ebaa492e70bf58698f29449ccece25082c69a5a59765b812c12d5fe7aa7"],
+  ["Shifted-Assistant-0.3.11-mac-apple-chip.dmg","0.3.11","Mac · Apple chip",114831265,"d3f1b342a181d88a4b47eed5e1e04480eb04bbcbd8d4a1b6add5df6074126402"],
+  ["Shifted-Assistant-0.3.11-mac-intel.dmg","0.3.11","Mac · Intel",120330234,"3ae3b6521c755d423735ae8b86dbeed21c477f08d224e5a189bf6ad5eb76680b"],
   ["Shifted-Assistant-Setup-0.3.10.exe","0.3.10","Windows",107128515,"6f275cd4179cfe07329dc69ee0d8aef76400b96dd551a1873c4c8e2751533ea7"],
   ["Shifted-Assistant-0.3.10-portable.exe","0.3.10","Windows (portable)",96714544,"b33bbb8c2b0a133ef104f2a9c5d1bf32274edae498bbf5d4bca144d90e294189"],
   ["Shifted-Assistant-0.3.10-mac-apple-chip.dmg","0.3.10","Mac · Apple chip",114804567,"2db2a970d61ac9c4006e53fa1fef53aae2b6ae7792c350c4b66424ca30ece03e"],
@@ -235,7 +242,7 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.10.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.11.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>

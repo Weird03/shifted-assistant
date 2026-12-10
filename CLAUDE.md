@@ -11,7 +11,7 @@ Electron companion app plus a Claude Code plugin. It lets the Shifted team (a UE
 - `app/tasks.js`: task terminals (node-pty runs `claude`), saved in `~/.shifted-assistant`.
 - `app/updater.js`: one-click updates. The installed Windows app uses electron-updater; the Mac app and the portable .exe are swapped in place by a script.
 - `app/renderer/`: the UI (`renderer.js`, `index.html`, `style.css`). `app/preload.js` holds the IPC channels.
-- `app/unreal/`: Python that runs inside the Unreal Editor (`editor_listener.py`).
+- `app/unreal/`: Python that runs inside the Unreal Editor (`editor_listener.py`). Unreal ticks Slate inside long calls (compiles, progress bars), so the listener must never run a request inside another one (that crashed the editor). Bump `LISTENER_VERSION` when the listener changes: the app re-runs it in an already-open editor.
 - `app/smoke.js`: an automated smoke test that runs when `SHIFTED_SMOKE=<dir>` is set (used by CI).
 - `plugin/`: the Claude Code plugin. `hooks/hooks.json` sends HTTP hooks to the app; the PreToolUse hook for unreal_edit/save/discard waits for approval. `.mcp.json` points at the app's `/mcp`. `skills/unreal-blueprints`.
 - `docs/index.html` is the GitHub Pages download page. Keep it identical to `releases/index.html`.

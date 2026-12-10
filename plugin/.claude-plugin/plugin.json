@@ -1,6 +1,6 @@
 {
   "name": "shifted-assistant",
-  "version": "0.3.11",
+  "version": "0.3.12",
   "description": "Connects Claude Code to the Shifted Assistant app: Unreal Editor tools, approve/deny for every edit, live activity feed.",
   "author": {
     "name": "SomethingTuff Studios"

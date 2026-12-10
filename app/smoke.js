@@ -105,6 +105,7 @@ module.exports = async function smoke({ app, getWin, launchUnreal, findClaude, r
           const { code } = JSON.parse(buf.slice(0, nl));
           const reply = (success, output) => sock.end(JSON.stringify({ success, output }) + "\n");
           const fn = (code.match(/sa_tools\.emit\(sa_tools\.(\w+)\(/) || [])[1];
+          if (fn === "status") return reply(true, "@@SA@@" + JSON.stringify({ engine: "fake", listener: 999 }));
           if (fn === "snapshot") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": snap }));
           if (fn === "compile_blueprints") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": [] }));
           if (fn === "layout_positions") return reply(true, "@@SA@@" + JSON.stringify({ "/Game/Smoke/BP_Test": { EventGraph: { ...nodes } } }));

@@ -9,6 +9,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+LISTENER_VERSION = 2  # bump when this file changes: the app reloads an older listener in a running editor
 _CFG = os.path.join(os.path.expanduser("~"), ".shifted-assistant", "bridge.json")
 
 
@@ -33,6 +34,7 @@ def _start():
     srv.listen(4)
     srv.setblocking(False)
     clients = []
+    busy = [False]
 
     def handle(req):
         try:
@@ -51,6 +53,18 @@ def _start():
         return {"id": req.get("id"), "success": ok, "output": buf.getvalue()}
 
     def tick(_dt):
+        # Unreal ticks Slate *inside* long calls (compiles, progress bars), which calls this
+        # again while a request is still running. Running a second request in the middle of a
+        # compile crashed the editor (EXCEPTION_ACCESS_VIOLATION in python311), so wait our turn.
+        if busy[0]:
+            return
+        busy[0] = True
+        try:
+            _serve()
+        finally:
+            busy[0] = False
+
+    def _serve():
         try:
             conn, _ = srv.accept()
             conn.setblocking(False)
@@ -84,6 +98,7 @@ def _start():
                     conn.setblocking(False)
 
     unreal.ShiftedAssistantSocket = srv
+    unreal.ShiftedAssistantListenerVersion = LISTENER_VERSION
     unreal.ShiftedAssistantTick = unreal.register_slate_post_tick_callback(tick)
     unreal.log("Shifted Assistant bridge listening on 127.0.0.1:%s" % cfg["unreal_port"])
 

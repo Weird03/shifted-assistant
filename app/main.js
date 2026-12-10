@@ -110,7 +110,9 @@ function unrealRun(code, timeoutMs = 300000) {
 }
 
 // Call sa_tools.<fn>(**args) inside Unreal and return its result
+let lastUeCall = null;
 async function ue(fn, args = {}) {
+  if (fn !== "status") lastUeCall = { fn, asset: args.asset_path || (args.asset_paths || [])[0] || null, at: new Date().toISOString() };
   const lit = JSON.stringify(JSON.stringify(args));
   const code = `import json, importlib, sa_tools\nimportlib.reload(sa_tools)\nsa_tools.emit(sa_tools.${fn}(**json.loads(${lit})))\n`;
   const res = await unrealRun(code);
@@ -119,13 +121,50 @@ async function ue(fn, args = {}) {
   return JSON.parse(line.slice(6));
 }
 
+const LISTENER_VERSION = Number((fs.readFileSync(path.join(__dirname, "unreal", "editor_listener.py"), "utf8").match(/LISTENER_VERSION = (\d+)/) || [])[1] || 1);
+// An editor that was opened by an older app still runs the old listener. Swap in the new one
+// (the listener replaces itself when it is re-run), without asking anyone to restart Unreal.
+async function upgradeListener(from) {
+  const f = LISTENER.replace(/\\/g, "/");
+  try {
+    await unrealRun(`exec(compile(open(r"${f}").read(), r"${f}", "exec"), {"__name__": "__main__", "__file__": r"${f}"})\n`);
+    console.log(`[unreal] listener ${from} -> ${LISTENER_VERSION}`);
+  } catch (e) {
+    logError("upgrade listener", e);
+  }
+}
+
+// When Unreal disappears, look for the crash report it just wrote and keep the useful part
+// in errors.log (with what the app last asked Unreal to do), so nobody has to dig for it.
+async function noteCrash(projectDir) {
+  try {
+    const dir = path.join(projectDir, "Saved", "Crashes");
+    const recent = fs.readdirSync(dir).map((n) => path.join(dir, n))
+      .filter((d) => fs.statSync(d).isDirectory() && Date.now() - fs.statSync(d).mtimeMs < 5 * 60000)
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+    if (!recent) return;
+    const ctx = fs.readFileSync(path.join(recent, "CrashContext.runtime-xml"), "utf8");
+    const err = ((ctx.match(/<ErrorMessage>([\s\S]*?)<\/ErrorMessage>/) || [])[1] || "").trim();
+    const stack = ((ctx.match(/<CallStack>([\s\S]*?)<\/CallStack>/) || [])[1] || "").split("\n").slice(0, 30).join("\n");
+    const logf = fs.readdirSync(recent).find((n) => n.endsWith(".log"));
+    const tail = logf ? fs.readFileSync(path.join(recent, logf), "utf8").split(/\r?\n/).slice(-40).join("\n") : "";
+    logError("Unreal crashed", new Error(`${err}\nreport: ${recent}\nlast request from the app: ${JSON.stringify(lastUeCall)}\n--- callstack\n${stack}\n--- end of Unreal log\n${tail}`));
+    send("toast", { text: `Unreal crashed. The crash report is saved in errors.log (${path.basename(recent)}). Send it to whoever looks after Shifted Assistant.` });
+  } catch (e) {
+    /* no report: Unreal was closed normally */
+  }
+}
+
 let unrealStatus = { connected: false };
 async function pollUnreal() {
   try {
     const s = await ue("status");
     unrealStatus = { connected: true, ...s };
+    if ((s.listener || 1) < LISTENER_VERSION) await upgradeListener(s.listener || 1);
   } catch (e) {
+    const was = unrealStatus;
     unrealStatus = { connected: false, error: String(e.message || e).slice(0, 300) };
+    if (was.connected && was.project_dir) setTimeout(() => noteCrash(was.project_dir), 8000);
   }
   send("unreal-status", unrealStatus);
 }

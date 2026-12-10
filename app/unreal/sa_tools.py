@@ -19,7 +19,8 @@ def status():
             "project": unreal.SystemLibrary.get_game_name(),
             "project_dir": unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()),
             "level": w.get_path_name() if w else None,
-            "playing": _sub(unreal.LevelEditorSubsystem).is_in_play_in_editor()}
+            "playing": _sub(unreal.LevelEditorSubsystem).is_in_play_in_editor(),
+            "listener": getattr(unreal, "ShiftedAssistantListenerVersion", 1)}
 
 
 def list_assets(path="/Game", class_name="", name_contains=""):

@@ -139,7 +139,10 @@ const PLATS = [
 ];
 
 const VERSIONS = [
-  { v: "0.3.11", date: "Dec 4, 2026", current: true, notes: [
+  { v: "0.3.12", date: "Dec 9, 2026", current: true, notes: [
+    "Fixed: Unreal kept crashing while Claude worked. Requests to Unreal now wait their turn instead of running in the middle of a compile. No Unreal restart needed.",
+    "If Unreal crashes, the app saves the crash report in errors.log and tells you."] },
+  { v: "0.3.11", date: "Dec 4, 2026", notes: [
     "Orange \"Claude:\" boxes: after every edit, the app wraps each node Claude added in an orange comment box labelled with the edit's title. They stay until a teammate clicks Clear Claude marks.",
     "Mandatory change notes: every save of Claude's edits writes ClaudeChanges/<date>_<user>_<title>.md and adds it to the same Perforce changelist. No note, no save."] },
   { v: "0.3.10", date: "Dec 4, 2026", notes: [
@@ -190,6 +193,10 @@ const VERSIONS = [
 ];
 
 const SUMS = [
+  ["Shifted-Assistant-Setup-0.3.12.exe","0.3.12","Windows",107133692,"4892de7f53425dac708f172df1b7001f197b11126b0bbfd94b5d64d2b550c68e"],
+  ["Shifted-Assistant-0.3.12-portable.exe","0.3.12","Windows (portable)",96717048,"cce77041c9174175d1c6551a96d7470ab753e6bd62a636bebb4c18d823fde9fe"],
+  ["Shifted-Assistant-0.3.12-mac-apple-chip.dmg","0.3.12","Mac · Apple chip",114832361,"1de2bb649a6a8a4c8be5c17f65864edbbe51ec498e0ba0a914a3b3c4bbffcc3a"],
+  ["Shifted-Assistant-0.3.12-mac-intel.dmg","0.3.12","Mac · Intel",120331137,"76084e3876cb871d2bc03fa3fe4907627deec62d8429e71e5a32e07147de6e5a"],
   ["Shifted-Assistant-Setup-0.3.11.exe","0.3.11","Windows",107128048,"12ff6e786966d27016e2685eacd73c385664275520cc9126cac026b2b9946c73"],
   ["Shifted-Assistant-0.3.11-portable.exe","0.3.11","Windows (portable)",96720941,"aed49ebaa492e70bf58698f29449ccece25082c69a5a59765b812c12d5fe7aa7"],
   ["Shifted-Assistant-0.3.11-mac-apple-chip.dmg","0.3.11","Mac · Apple chip",114831265,"d3f1b342a181d88a4b47eed5e1e04480eb04bbcbd8d4a1b6add5df6074126402"],
@@ -242,7 +249,7 @@ const SUMS = [
 
 const STEPS = {
   win: `<h3>Windows</h3><ol>
-    <li>Download <b>Shifted-Assistant-Setup-0.3.11.exe</b> and open it.</li>
+    <li>Download <b>Shifted-Assistant-Setup-0.3.12.exe</b> and open it.</li>
     <li>If a blue “Windows protected your PC” box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>It installs and opens. Find it later in the Start menu.</li>
     <li>Updating: the app updates itself from 0.3.3 on (update button in the bottom bar). Older versions: run the new Setup over the old one. Your tasks and history are kept.</li></ol>
